@@ -14,9 +14,17 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 from app import __version__
+from app.core.api.errors import install_error_handlers
+from app.core.api.v1 import agent as agent_api
+from app.core.api.v1 import crm as crm_api
+from app.core.api.v1 import jobs as jobs_api
+from app.core.api.v1 import people as people_api
+from app.core.api.v1 import settings as settings_api
 from app.core.api.v1 import tenants as tenants_api
+from app.core.auth.service_tokens import service_token_resolver
 from app.core.auth.tenant_context import TenantResolver, dev_header_resolver, tenant_context_middleware
 from app.core.config.effective import ConfigCache, RedisConfigCache
+from app.core.services.holds import HoldStore, RedisHoldStore
 from app.observability.health import HealthCheck, default_checks, run_checks
 from app.observability.logging import bind_context, clear_context, configure_logging, get_logger
 from app.observability.sentry import init_sentry
@@ -30,6 +38,7 @@ def create_app(
     health_checks: dict[str, HealthCheck] | None = None,
     tenant_resolvers: list[TenantResolver] | None = None,
     config_cache: ConfigCache | None = None,
+    hold_store: HoldStore | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.LOG_LEVEL, json=settings.LOG_JSON)
@@ -46,13 +55,19 @@ def create_app(
         version=__version__,
         lifespan=lifespan,
         docs_url="/docs" if not settings.is_deployed else None,
+        openapi_url="/v1/openapi.json",
     )
     app.state.settings = settings
     app.state.health_checks = health_checks if health_checks is not None else default_checks(settings)
     app.state.config_cache = (
         config_cache if config_cache is not None else RedisConfigCache(settings.REDIS_URL)
     )
-    resolvers = tenant_resolvers if tenant_resolvers is not None else [dev_header_resolver(settings)]
+    app.state.hold_store = hold_store if hold_store is not None else RedisHoldStore(settings.REDIS_URL)
+    resolvers = (
+        tenant_resolvers
+        if tenant_resolvers is not None
+        else [service_token_resolver(settings), dev_header_resolver(settings)]
+    )
 
     # Registered first = runs inside request_context, so tenant_id lands on the same log context.
     app.middleware("http")(tenant_context_middleware(resolvers))
@@ -93,5 +108,7 @@ def create_app(
         }
         return JSONResponse(body, status_code=200 if ok else 503)
 
-    app.include_router(tenants_api.router)
+    install_error_handlers(app)
+    for module in (tenants_api, settings_api, people_api, crm_api, jobs_api, agent_api):
+        app.include_router(module.router)
     return app

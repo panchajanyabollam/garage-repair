@@ -1,5 +1,37 @@
 # Progress
 
+## Phase 2: Domain core API (2026-12-11)
+
+**Built**
+- Services in `core/services/` (routers stay thin): people (users, technicians, hours, holidays, on-call
+  schedule/overrides/toggle), contacts (E.164 normalisation, lookup by phone), conversations + interactions,
+  calls, callbacks, jobs (status transitions; `completed` and call end emit outbox events), scheduling.
+- Scheduling: windows from business hours + pack durations, lead time, holidays, urgent horizon; holds in
+  Redis (sorted set per window + Lua, `MemoryHoldStore` fake); bookings need a live hold token; capacity is
+  enforced in Postgres by `booking_slots` (unique tenant/window/slot_no) so it holds even if Redis is wrong.
+  Cancel and reschedule free/move slots.
+- `Idempotency-Key` on every mutating `/v1` POST (`idempotency_keys` table, same tx as the write): replay
+  returns the stored response with `idempotent-replayed: true`; same key + different body -> 422.
+- Outbox: `emit()` writes `outbox_events` in the business transaction; `outbox_relay` (compose service
+  `relay`) moves them to Redis Streams queues by event type with `FOR UPDATE SKIP LOCKED`.
+- Service tokens (HS256, `aud=doordesk-core`, scopes): `/v1/agent/*` tools (context, check_availability,
+  create/cancel/reschedule booking, schedule_callback, lookup_contact, oncall) need scope `agent`.
+- Uniform error body `{"error": {"code", "message"}}`; cursor pagination (`Page[T]`).
+- Migration `0002`: `booking_slots`, `idempotency_keys` with RLS.
+- OpenAPI at `/v1/openapi.json`, committed as `docs/openapi.json`; TS client regenerated (`make openapi`).
+
+**Acceptance**
+- `tests/integration/test_scheduling.py` (9): capacity, lead time, holidays, closed days, hold expiry,
+  20 parallel bookings for one window with capacity 2 -> exactly 2 succeed (with and without holds).
+- `tests/integration/test_api_v1.py` (10): all routers, idempotency replay/mismatch/concurrency, agent
+  scopes, outbox relay.
+- OpenAPI generated; CI fails if `docs/openapi.json` is stale.
+- Coverage gate in CI: 85% on `app/core` + `app/agent` (91% now). 114 backend tests pass.
+
+**Known gaps**
+- Calendar/CRM sync of bookings arrives with phases 6 and 9; bookings are internal-calendar only.
+- No staff auth yet (Clerk, phase 5): routes use the dev `X-Tenant-ID` resolver or service tokens.
+
 ## Phase 1: Data layer, tenancy, config (2026-12-11)
 
 **Built**

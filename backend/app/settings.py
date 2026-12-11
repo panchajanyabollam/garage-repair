@@ -10,8 +10,10 @@ from __future__ import annotations
 from enum import StrEnum
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DEV_SERVICE_TOKEN_SECRET = "dev-only-service-token-secret-change-me-0123456789"  # noqa: S105
 
 
 class Env(StrEnum):
@@ -83,6 +85,10 @@ class Settings(BaseSettings):
     LLM_FALLBACK_MODEL: str = "gpt-4.1-mini"
     LLM_FIRST_TOKEN_TIMEOUT_MS: int = 1500
 
+    # --- service tokens (agent, workers -> core API) ---
+    SERVICE_TOKEN_SECRET: SecretStr = SecretStr(_DEV_SERVICE_TOKEN_SECRET)
+    SERVICE_TOKEN_TTL_S: int = 300
+
     # --- auth / billing / email ---
     CLERK_SECRET_KEY: SecretStr | None = None
     CLERK_PUBLISHABLE_KEY: str | None = None
@@ -125,6 +131,12 @@ class Settings(BaseSettings):
     @property
     def is_deployed(self) -> bool:
         return self.ENV in (Env.staging, Env.production)
+
+    @model_validator(mode="after")
+    def _no_dev_secrets_when_deployed(self) -> Settings:
+        if self.is_deployed and self.SERVICE_TOKEN_SECRET.get_secret_value() == _DEV_SERVICE_TOKEN_SECRET:
+            raise ValueError("SERVICE_TOKEN_SECRET must be set in staging/production")
+        return self
 
 
 @lru_cache

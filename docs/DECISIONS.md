@@ -43,3 +43,8 @@
 | 2026-12-11 | 1 | Business-shape presets and platform defaults are YAML in `backend/config/`; tenant pack overrides limited to greeting, persona, faq, catalog, follow-up/review templates, report labels. | Shape is data (spec 7.3); trade logic stays in the pack. |
 | 2026-12-11 | 1 | Phase 1 tenant resolution is an `X-Tenant-ID` header, enabled only when ENV is local/test. | Real resolvers (Clerk, service tokens, dialled number) come with phases 2, 4, 6. |
 | 2026-12-11 | 1 | Demo tenant ids are uuid5 of their slug. | Idempotent seed under RLS. |
+| 2026-12-11 | 2 | Booking capacity is enforced in Postgres (`booking_slots`, unique tenant/window/slot_no, `ON CONFLICT DO NOTHING` over slot 1..capacity); Redis holds only reserve, they never decide. | Correct under concurrency even if Redis loses holds. |
+| 2026-12-11 | 2 | Idempotency key row is inserted first in the same transaction as the write; concurrent duplicates wait on the unique index, then replay. Same key + different body -> 422. | Exactly-once effects without a distributed lock. |
+| 2026-12-11 | 2 | Service tokens are HS256 JWTs (`aud=doordesk-core`, `tid`, `sub`, `scp`) signed with `SERVICE_TOKEN_SECRET`; a valid token's tenant wins over the dev header. | Agent/workers call the core API as a tenant without a user session. |
+| 2026-12-11 | 2 | The outbox relay is its own compose service (`relay`, worker image) running as `admin_user`, claiming rows with `FOR UPDATE SKIP LOCKED`. | Relay reads all tenants; several relays can run safely. |
+| 2026-12-11 | 2 | Coverage measured with `concurrency = ["greenlet", "thread"]`. | SQLAlchemy async runs ORM code in greenlets; otherwise coverage under-reports. |

@@ -59,6 +59,12 @@ jobs:
           uv run alembic upgrade head
           uv run alembic check
       - run: uv run pytest --cov=app --cov-report=term-missing:skip-covered
+      - name: Coverage gate (85% on app/core and app/agent)
+        run: uv run coverage report --include='app/core/*,app/agent/*' --fail-under=85
+      - name: OpenAPI document is up to date (run `make openapi` if this fails)
+        run: |
+          uv run python -c "import json; from app.main_api import create_app; print(json.dumps(create_app(health_checks={}).openapi(), indent=2))" > ../docs/openapi.json
+          git diff --exit-code ../docs/openapi.json
 
   frontend:
     name: Frontend (eslint, tsc, vitest, build)

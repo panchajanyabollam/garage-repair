@@ -89,6 +89,17 @@ services:
     depends_on:
       redis: { condition: service_healthy }
 
+  relay:
+    # Outbox relay: domain events -> worker queues.
+    build:
+      context: ./backend
+      dockerfile: ../infra/docker/worker.Dockerfile
+    command: ["outbox_relay"]
+    environment: *backend-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
   web:
     build:
       context: ./frontend

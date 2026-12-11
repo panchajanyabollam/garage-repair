@@ -17,6 +17,7 @@ dependencies = [
   "httpx>=0.28",
   "pyyaml>=6.0",
   "jsonschema>=4.23",
+  "pyjwt>=2.10",
 ]
 
 [dependency-groups]
@@ -65,3 +66,11 @@ testpaths = ["tests"]
 markers = [
   "integration: needs real Postgres/Redis (testcontainers or docker compose)",
 ]
+
+[tool.coverage.run]
+source = ["app"]
+# SQLAlchemy async runs ORM code inside greenlets; without this coverage misses those lines.
+concurrency = ["greenlet", "thread"]
+
+[tool.coverage.report]
+skip_empty = true

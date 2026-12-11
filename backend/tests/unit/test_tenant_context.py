@@ -39,7 +39,7 @@ async def test_dev_header_resolver_is_off_when_deployed():
         def __init__(self) -> None:
             self.headers = {"x-tenant-id": str(uuid.uuid4())}
 
-    staging = Settings(ENV=Env.staging, _env_file=None)  # type: ignore[call-arg]
+    staging = Settings(ENV=Env.staging, SERVICE_TOKEN_SECRET="s" * 40, _env_file=None)  # type: ignore[call-arg]
     local = Settings(ENV=Env.local, _env_file=None)  # type: ignore[call-arg]
     assert await dev_header_resolver(staging)(Req()) is None  # type: ignore[arg-type]
     assert await dev_header_resolver(local)(Req()) is not None  # type: ignore[arg-type]

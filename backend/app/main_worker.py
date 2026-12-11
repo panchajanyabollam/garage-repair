@@ -33,9 +33,30 @@ async def _main(name: str) -> None:
         loop.add_signal_handler(sig, stop.set)
     queue = build_queue(consumer=f"{name}-{socket.gethostname()}")
     try:
-        await run_worker(queue, name, settings.WORKER_HEARTBEAT_FILE, settings.WORKER_POLL_BLOCK_MS, stop)
+        if name == "outbox_relay":
+            await _run_relay(queue, stop, settings.WORKER_HEARTBEAT_FILE)
+        else:
+            await run_worker(queue, name, settings.WORKER_HEARTBEAT_FILE, settings.WORKER_POLL_BLOCK_MS, stop)
     finally:
         await queue.close()
+
+
+async def _run_relay(queue: Queue, stop: asyncio.Event, heartbeat_file: str) -> None:
+    """`python -m app.main_worker outbox_relay`: outbox -> queues (runs as admin_user)."""
+    from app.core.db.session import admin_engine
+    from app.core.events.relay import run_relay
+    from app.workers.runtime import write_heartbeat
+
+    async def beat() -> None:
+        while not stop.is_set():
+            write_heartbeat(heartbeat_file)
+            await asyncio.sleep(5)
+
+    beater = asyncio.create_task(beat())
+    try:
+        await run_relay(admin_engine(), queue, stop)
+    finally:
+        beater.cancel()
 
 
 def main() -> None:

@@ -8,6 +8,7 @@ From BUILD_SPEC section 21. Tick them off as they are done. The build continues 
 - [ ] Staff alert SMS: decide the provider (open decision); if AWS, an AWS toll-free number + verification
 - [ ] Anthropic API key and OpenAI API key (phase 3 nightly evals)
 - [ ] AWS accounts (staging, production)
+- [ ] Generate a strong `SERVICE_TOKEN_SECRET` per environment (Secrets Manager) and plan rotation; the dev default must never reach staging/prod
 - [ ] Domain + DNS
 - [ ] Clerk application (phase 6)
 - [ ] Stripe account + products/prices (phase 7)

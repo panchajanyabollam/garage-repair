@@ -16,7 +16,7 @@ Needs Docker (with Compose v2), `make`, [uv](https://docs.astral.sh/uv/), Node 2
 
 ```bash
 make setup     # .env from .env.example, backend + frontend deps
-make up        # build + start postgres, redis, localstack, mailpit, api, worker, web; waits for health
+make up        # build + start postgres, redis, localstack, mailpit, migrate+seed, api, worker, outbox relay, web; waits for health
 make test      # backend (pytest) + frontend (vitest) unit tests, no services needed
 make test-integration   # backend tests against the running stack
 make lint typecheck
