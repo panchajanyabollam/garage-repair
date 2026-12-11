@@ -45,12 +45,11 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     steps:
+      - uses: actions/checkout@v4  # first: the default working directory (backend/) must exist
       - name: Skip without an Anthropic key
         id: gate
         run: |
           if [ -z "$ANTHROPIC_API_KEY" ]; then echo "No ANTHROPIC_API_KEY secret yet; skipping."; echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/checkout@v4
-        if: steps.gate.outputs.run == 'true'
       - uses: astral-sh/setup-uv@v6
         if: steps.gate.outputs.run == 'true'
       - if: steps.gate.outputs.run == 'true'
