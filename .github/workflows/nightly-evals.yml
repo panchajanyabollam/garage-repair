@@ -9,8 +9,8 @@ on:
       repeat:
         description: Runs per scenario
         default: "1"
-  schedule:
-    - cron: "0 7 * * *"
+  # No nightly schedule for now: Panchu asked to keep paid model usage low. Re-enable with:
+  # schedule: [{cron: "0 7 * * *"}]
   # Before this file is on the default branch, workflow_dispatch can't be used: a push whose commit
   # message contains [run-evals] runs the eval on that commit instead.
   push:

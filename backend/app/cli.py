@@ -103,7 +103,7 @@ async def retell_check(args: argparse.Namespace) -> None:
     settings = get_settings()
     if settings.USE_FAKES:
         raise SystemExit("set USE_FAKES=false and RETELL_API_KEY to check against the real Retell API")
-    res = await run_check(build_voice_deps(settings), resolve_tenant(args.tenant))
+    res = await run_check(build_voice_deps(settings), resolve_tenant(args.tenant), args.delete_llm or [])
     for name, passed, detail in res.steps:
         print(f"{'PASS' if passed else 'FAIL'}  {name}  {detail}")
     print("\nvoices (first 40):\n  " + "\n  ".join(res.voices))
@@ -126,6 +126,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--minutes", type=int, default=120)
     p = sub.add_parser("retell-check", help="validate our Retell API calls against the real API (no number)")
     p.add_argument("--tenant", default="acme")
+    p.add_argument("--delete-llm", action="append", help="Retell LLM id left behind by an earlier run")
     args = parser.parse_args(argv)
     if args.command == "chat":
         asyncio.run(chat(args))

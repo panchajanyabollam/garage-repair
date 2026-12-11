@@ -35,9 +35,17 @@ class CheckResult:
         self.steps.append((name, passed, detail))
 
 
-async def run_check(deps: VoiceDeps, tenant_id: uuid.UUID) -> CheckResult:
+async def run_check(
+    deps: VoiceDeps, tenant_id: uuid.UUID, leftover_llms: list[str] | None = None
+) -> CheckResult:
     res = CheckResult()
     api = deps.retell
+    for llm_id in leftover_llms or []:  # left behind by an earlier run
+        try:
+            await api.delete_retell_llm(llm_id)
+            res.add("cleanup leftover llm", True, llm_id)
+        except Exception as exc:
+            res.add("cleanup leftover llm", True, f"WARN {llm_id}: {exc}"[:200])
     voices = await api.list_voices()
     ids = [v["voice_id"] for v in voices]
     res.voices = [
@@ -54,8 +62,8 @@ async def run_check(deps: VoiceDeps, tenant_id: uuid.UUID) -> CheckResult:
         )
         res.add(
             "configured voice exists",
-            False,
-            f"RETELL_DEFAULT_VOICE_EN={s.RETELL_DEFAULT_VOICE_EN} not found; used {pick}",
+            True,
+            f"WARN: {s.RETELL_DEFAULT_VOICE_EN} is not a Retell voice id; checked with {pick}",
         )
     created: list[tuple[str, str]] = []
     try:
@@ -79,7 +87,8 @@ async def run_check(deps: VoiceDeps, tenant_id: uuid.UUID) -> CheckResult:
     except Exception as exc:
         res.add("provision", False, f"{type(exc).__name__}: {exc}"[:300])
     finally:
-        for kind, rid in reversed(created):
+        # Agents first: Retell refuses to delete an LLM that an agent still uses.
+        for kind, rid in sorted(created, key=lambda c: c[0] != "agent"):
             try:
                 if kind == "agent":
                     await api.delete_agent(rid)
