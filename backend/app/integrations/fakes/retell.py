@@ -145,7 +145,7 @@ class FakeRetellAPI:
 
     async def list_voices(self) -> list[dict[str, Any]]:
         return [
-            {"voice_id": "retell-default-en", "voice_name": "Fake EN", "provider": "fake"},
+            {"voice_id": "retell-Cimo", "voice_name": "Cimo", "provider": "platform"},
             {"voice_id": "retell-default-es", "voice_name": "Fake ES", "provider": "fake"},
         ]
 

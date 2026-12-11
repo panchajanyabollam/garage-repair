@@ -8,6 +8,7 @@ secret (`.github/workflows/retell-contract.yml`) or locally: `python -m app.cli 
 
 from __future__ import annotations
 
+import json
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -54,6 +55,13 @@ async def run_check(
     ]
     res.add("list-voices", bool(ids), f"{len(ids)} voices")
     s = deps.settings
+    for vid in dict.fromkeys((s.RETELL_DEFAULT_VOICE_EN, s.RETELL_DEFAULT_VOICE_ES)):
+        found = next((v for v in voices if v["voice_id"] == vid), None)
+        # Print the record (provider, accent, model) so we can tell whether it can speak Spanish too.
+        detail = (
+            json.dumps({k: v for k, v in found.items() if k != "preview_audio_url"}) if found else "missing"
+        )
+        res.add(f"voice {vid}", True, detail[:300])
     if s.RETELL_DEFAULT_VOICE_EN not in ids:
         # Use a real voice for the check; tell the person which ids to configure.
         pick = next((i for i in ids if "11labs" in i), ids[0] if ids else "")

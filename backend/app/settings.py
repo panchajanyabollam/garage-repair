@@ -71,7 +71,7 @@ class Settings(BaseSettings):
     RETELL_EVENTS_URL: str = "http://localhost:8000/v1/voice/retell/events"
     RETELL_INBOUND_URL: str = "http://localhost:8000/v1/voice/retell/inbound"
     RETELL_SMS_EVENTS_URL: str = "http://localhost:8000/v1/sms/retell/events"
-    RETELL_DEFAULT_VOICE_EN: str = "retell-default-en"
+    RETELL_DEFAULT_VOICE_EN: str = "retell-Cimo"  # Panchu picked 2026-12-11
     RETELL_DEFAULT_VOICE_ES: str = "retell-default-es"
     # Answers calls to numbers we don't know (released, misconfigured). Unset: Retell's bound agent answers.
     RETELL_PLATFORM_VOICEMAIL_AGENT_ID: str | None = None

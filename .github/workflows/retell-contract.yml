@@ -55,4 +55,4 @@ jobs:
           uv run python -m app.core.seed
       - name: Check Retell API contract
         if: steps.gate.outputs.run == 'true'
-        run: uv run python -m app.cli retell-check --tenant acme --delete-llm llm_8de9ceadfc46c8434b3dc525648d
+        run: uv run python -m app.cli retell-check --tenant acme
