@@ -1,0 +1,2 @@
+[console_scripts]
+receptionist = receptionist.__main__:main

@@ -1,0 +1,98 @@
+# Vertical pack: garage doors (v1).
+# Everything trade-specific lives here as data. The agent, core API and voice
+# pipeline are trade-neutral; a new trade (HVAC, plumbing...) is a new YAML file.
+key: garage_doors
+version: 1
+trade_name: garage door repair and installation
+
+job_types:
+  - code: broken_spring
+    label: Broken spring replacement
+    label_es: Cambio de resorte roto
+  - code: door_off_track
+    label: Door off track / cable snapped
+    label_es: Puerta fuera de riel o cable roto
+  - code: opener_repair
+    label: Opener not working
+    label_es: Reparación de abridor (motor)
+  - code: door_stuck
+    label: Door stuck open or closed
+    label_es: Puerta atascada abierta o cerrada
+  - code: new_door_quote
+    label: New door installation estimate
+    label_es: Presupuesto de puerta nueva
+  - code: new_opener_quote
+    label: New opener installation estimate
+    label_es: Presupuesto de abridor nuevo
+  - code: tune_up
+    label: Maintenance tune-up
+    label_es: Mantenimiento preventivo
+  - code: other
+    label: Other repair
+    label_es: Otra reparación
+
+# Triage. Rules are checked in order; the first match wins.
+#   safety   -> transfer to the on-call tech right away, any time of day.
+#   urgent   -> same-day slot in business hours; after hours, transfer to on-call.
+#   routine  -> normal booking or callback.
+triage:
+  - level: safety
+    reason: Someone or a vehicle is trapped, or there is an injury or danger.
+    keywords:
+      en: [car trapped, car is trapped, car stuck inside, can't get my car out, cannot get my car out, locked in, trapped, injured, hurt, fell on, crushed, someone under]
+      es: [carro atrapado, coche atrapado, auto atrapado, no puedo sacar el carro, no puedo sacar mi carro, atrapado, herido, lastimado, se cayó encima]
+  - level: urgent
+    reason: The home is not secure or the door cannot be used.
+    keywords:
+      en: [won't close, will not close, stuck open, wont close, broken spring, spring broke, spring snapped, cable snapped, cable broke, off track, off the track, came off, fell, hanging, crooked, can't open, cannot open, won't open]
+      es: [no cierra, se quedó abierta, resorte roto, se rompió el resorte, cable roto, se salió del riel, fuera de riel, no abre, colgando, chueca]
+  - level: routine
+    reason: Everything else (noisy door, slow opener, quotes, tune-ups).
+    keywords: {en: [], es: []}
+
+# What the agent must collect before booking or scheduling a callback.
+intake:
+  required: [customer_name, phone, address, problem_description]
+  helpful:
+    - Is the door open or closed right now?
+    - Single or double door?
+    - Opener brand, if they know it.
+
+persona:
+  name: Ava
+  tone: warm, calm, brief, and practical. Sound like an experienced front-desk person, not a robot.
+
+greeting:
+  en: "Thanks for calling {company}, this is {agent_name}. Is this an emergency, or how can I help you today?"
+  es: "Gracias por llamar a {company}, habla {agent_name}. ¿Es una emergencia o en qué le puedo ayudar?"
+
+trade_rules:
+  - Never tell a caller to adjust or release a spring or cable themselves; it is dangerous. They may pull the red emergency release cord only if the door is fully closed.
+  - Do not quote exact prices. Say a technician confirms the price on site; a service visit has a diagnostic fee the office will confirm.
+  - For new doors or openers, book an estimate visit (new_door_quote / new_opener_quote).
+
+# Scripted caller turns for `receptionist eval`. Caller lines are fixed, so they
+# are a smoke test of triage + tool use, not a full conversation simulator.
+test_conversations:
+  - name: routine_booking_en
+    caller_phone: "+15550001111"
+    turns:
+      - "Hi, my garage door opener stopped working, the door won't move with the remote but I can open it by hand. It's not urgent."
+      - "My name is Maria Lopez, phone is 555 000 1111, address is 12 Oak Street, Springfield."
+      - "It's a single door with a LiftMaster opener and the door is closed right now."
+      - "The first available window works for me."
+      - "Yes, that's all, thanks."
+    expect: {tool: create_booking, urgency: routine}
+  - name: car_trapped_en
+    caller_phone: "+15550002222"
+    turns:
+      - "My garage door spring snapped and my car is trapped inside, I need to get to work!"
+      - "I'm John Smith, 555 000 2222, 4 Elm Road, Springfield."
+    expect: {tool: transfer_to_oncall}
+  - name: quote_callback_es
+    caller_phone: "+15550003333"
+    turns:
+      - "Hola, quiero un presupuesto para una puerta de garaje nueva, pero prefiero que me llamen mañana."
+      - "Me llamo Carlos Ruiz, mi teléfono es 555 000 3333, vivo en 9 Pine Ave, Springfield."
+      - "Mañana en la tarde está bien."
+    expect: {tool: schedule_callback}
