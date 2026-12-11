@@ -50,7 +50,7 @@ test-integration: ## backend tests against real Postgres/Redis, incl. tenant iso
 	  DATABASE_URL=postgresql+asyncpg://app_user:app_user@localhost:5432/doordesk \
 	  DATABASE_ADMIN_URL=postgresql+asyncpg://admin_user:admin_user@localhost:5432/doordesk \
 	  DATABASE_MIGRATOR_URL=postgresql+asyncpg://migrator:migrator@localhost:5432/doordesk \
-	  REDIS_URL=redis://localhost:6379/0 uv run pytest tests/integration -v
+	  REDIS_URL=redis://localhost:6379/0 uv run pytest tests/integration tests/conversations -q
 
 lint: ## ruff + eslint
 	cd backend && uv run ruff check . && uv run ruff format --check .
@@ -76,6 +76,9 @@ tf-validate: ## terraform fmt check + validate every env (no backend, no AWS cal
 openapi: ## write docs/openapi.json from the app and regenerate the TS client
 	cd backend && uv run python -c "import json; from app.main_api import create_app; print(json.dumps(create_app(health_checks={}).openapi(), indent=2))" > ../docs/openapi.json
 	cd frontend && pnpm --filter @doordesk/api-client generate
+
+chat: ## talk to the agent in the terminal (TENANT=acme|solo, FAKE=1 for the offline model)
+	cd backend && uv run python -m app.cli chat --tenant $(or $(TENANT),acme) $(if $(FAKE),--fake,)
 
 tunnel: ## expose the local API for real Retell webhooks + LLM WebSocket (phase 4)
 	@command -v cloudflared >/dev/null || { echo "install cloudflared first"; exit 1; }

@@ -89,6 +89,7 @@ DEMO_TENANTS: list[dict[str, Any]] = [
         "business_shape": "team",
         "service_area": {
             "zips": ["62701", "62702", "62703", "62704"],
+            "cities": ["Springfield", "Chatham", "Rochester"],
             "radius_km": 40,
             "center": {"lat": 39.7817, "lng": -89.6501},
         },
@@ -119,6 +120,7 @@ DEMO_TENANTS: list[dict[str, Any]] = [
         "business_shape": "solo",
         "service_area": {
             "zips": ["62707", "62711"],
+            "cities": ["Springfield"],
             "radius_km": 25,
             "center": {"lat": 39.80, "lng": -89.60},
         },
@@ -160,8 +162,11 @@ async def seed_platform(admin_engine: AsyncEngine | None = None) -> None:
                     setattr(plan, k, v)
 
 
-async def seed_tenant(spec: dict[str, Any], engine: AsyncEngine | None = None) -> tuple[uuid.UUID, str]:
-    tenant_id = demo_tenant_id(spec["slug"])
+async def seed_tenant(
+    spec: dict[str, Any], engine: AsyncEngine | None = None, tenant_id: uuid.UUID | None = None
+) -> tuple[uuid.UUID, str]:
+    """Create a tenant from a demo spec (idempotent). Tests pass their own `tenant_id` and a unique slug."""
+    tenant_id = tenant_id or demo_tenant_id(spec["slug"])
     async with tenant_session(tenant_id, engine) as db:
         existing = await db.get(Tenant, tenant_id)
         if existing is None:

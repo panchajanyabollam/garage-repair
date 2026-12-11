@@ -15,7 +15,8 @@ Read `BUILD_SPEC.md` first. It is the source of truth; this file is how we work.
   `tests/unit/test_layout.py` fails if "twilio" appears in product code.
 - **No trade logic in code.** Garage-door specifics live in `backend/packs/garage_doors/`.
   No `if solo:` branches: business shape is policy data.
-- **The agent never touches the database.** It acts only through typed tools that call the core API.
+- **The agent never touches the database.** It acts only through typed tools that call the core API
+  (`app/agent/core_client.py`). Emergency handling never depends on model output (`forced_transfer`).
 - **Every external call is behind an adapter with an in-memory fake** in `integrations/fakes/`.
   No test may need a paid account or network access.
 - **Secrets never in the repo.** Every setting is declared in `backend/app/settings.py` and listed
@@ -43,4 +44,4 @@ Read `BUILD_SPEC.md` first. It is the source of truth; this file is how we work.
   Coverage gate 85% on `core/` and `agent/` (enforced from phase 2).
 
 ## Commands
-`make up` · `make seed` · `make test` · `make test-integration` · `make lint` · `make typecheck` · `make tf-validate` · `make openapi`
+`make up` · `make seed` · `make chat` · `make test` · `make test-integration` · `make lint` · `make typecheck` · `make tf-validate` · `make openapi`

@@ -9,6 +9,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from datetime import datetime
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
@@ -39,6 +40,7 @@ def create_app(
     tenant_resolvers: list[TenantResolver] | None = None,
     config_cache: ConfigCache | None = None,
     hold_store: HoldStore | None = None,
+    clock: Callable[[], datetime] | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.LOG_LEVEL, json=settings.LOG_JSON)
@@ -62,6 +64,7 @@ def create_app(
     app.state.config_cache = (
         config_cache if config_cache is not None else RedisConfigCache(settings.REDIS_URL)
     )
+    app.state.clock = clock
     app.state.hold_store = hold_store if hold_store is not None else RedisHoldStore(settings.REDIS_URL)
     resolvers = (
         tenant_resolvers

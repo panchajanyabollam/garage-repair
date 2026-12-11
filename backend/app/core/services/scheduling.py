@@ -42,8 +42,22 @@ def _hm(s: str) -> time:
     return time(int(h), int(m))
 
 
-def window_label(start: datetime, end: datetime, tz: ZoneInfo) -> str:
+_ES_DAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+_ES_MONTHS = [
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+]  # fmt: skip
+
+
+def window_label(start: datetime, end: datetime, tz: ZoneInfo, lang: str = "en") -> str:
+    """Human label for a window in the tenant's timezone, e.g. "Tuesday March 3, 8 AM to 10 AM"."""
     a, b = start.astimezone(tz), end.astimezone(tz)
+    if lang == "es":
+
+        def h(d: datetime) -> str:
+            return d.strftime("%H:%M")
+
+        return f"{_ES_DAYS[a.weekday()]} {a.day} de {_ES_MONTHS[a.month - 1]}, de {h(a)} a {h(b)}"
 
     def t(d: datetime) -> str:
         return d.strftime("%I:%M %p").lstrip("0").replace(":00", "")

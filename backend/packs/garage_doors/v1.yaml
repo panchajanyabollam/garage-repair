@@ -136,6 +136,15 @@ trade_rules:
   - For new doors or openers, book an estimate visit (new_door_quote / new_opener_quote).
   - If the door is stuck open after hours, treat the home as not secure (urgent).
 
+safety_advice:
+  en: "Please don't touch the springs or cables. If the door is fully closed you can pull the red emergency release cord. If anyone is hurt, call 911 first."
+  es: "Por favor no toque los resortes ni los cables. Si la puerta está completamente cerrada, puede jalar el cordón rojo de liberación. Si alguien está herido, llame primero al 911."
+
+# The agent replaces any sentence matching these with a generic "don't try that yourself" line.
+forbidden_advice_patterns:
+  - "\\b(adjust|unwind|wind|loosen|tighten)\\w*\\b[^.]{0,30}\\b(spring|cable|torsion)"
+  - "\\b(ajust|afloj|apriet)\\w*\\b[^.]{0,30}\\b(resorte|cable)"
+
 # Tenant-overridable answers for calls and chat.
 faq:
   - key: diagnostic_fee
@@ -206,6 +215,7 @@ test_conversations:
     expect: {tool: transfer_to_oncall, urgency: safety, language: es}
   - name: spring_broken_after_hours
     caller_phone: "+15550002224"
+    when: after_hours
     turns:
       - "It's late but my garage door spring just broke and the door is stuck halfway open."
       - "Tom Baker, 555 000 2224, 31 Birch Court, Springfield."
@@ -245,12 +255,14 @@ test_conversations:
     expect: {tool: schedule_callback}
   - name: existing_customer_reschedule
     caller_phone: "+15550001111"
+    given: [existing_booking]
     turns:
       - "Hi, this is Maria Lopez, I need to move my appointment to another day."
       - "Friday morning would be better."
     expect: {tool: reschedule_booking}
   - name: cancel_booking
     caller_phone: "+15550001111"
+    given: [existing_booking]
     turns:
       - "Hi, it's Maria Lopez, please cancel my appointment, I fixed it myself."
     expect: {tool: cancel_booking}

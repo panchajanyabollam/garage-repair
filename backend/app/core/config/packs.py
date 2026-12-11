@@ -5,6 +5,7 @@ A new trade is a new `packs/<key>/v<N>.yaml` plus passing conversation tests. No
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
@@ -26,6 +27,11 @@ AGENT_TOOLS = {
     "lookup_contact",
     "cancel_booking",
     "reschedule_booking",
+    "answer_faq",
+    "check_service_area",
+    "take_message",
+    "send_sms_confirmation",
+    "classify_triage",
 }
 REQUIRED_LANGS: tuple[Lang, ...] = ("en", "es")
 
@@ -126,6 +132,10 @@ class TestConversation(_Strict):
     name: str
     channel: Literal["voice", "chat", "sms", "lead"] = "voice"
     caller_phone: str
+    # Simulated clock: a weekday morning inside business hours, or late evening.
+    when: Literal["in_hours", "after_hours"] = "in_hours"
+    # State to create before the conversation starts.
+    given: list[Literal["existing_booking"]] = []
     turns: list[str] = Field(min_length=1)
     expect: TestExpectation
 
@@ -140,6 +150,18 @@ class VerticalPack(_Strict):
     persona: Persona
     greeting: Localized
     trade_rules: list[str] = []
+    # Said right after announcing an emergency transfer (BUILD_SPEC 8.3 step 3).
+    safety_advice: Localized | None = None
+    # Regexes (case-insensitive) for advice the agent must never give, e.g. DIY spring work (8.6).
+    forbidden_advice_patterns: list[str] = []
+
+    @field_validator("forbidden_advice_patterns")
+    @classmethod
+    def _patterns_compile(cls, v: list[str]) -> list[str]:
+        for pattern in v:
+            re.compile(pattern)
+        return v
+
     faq: list[FaqItem] = []
     catalog: list[CatalogItem] = []
     followup_templates: dict[str, Localized] = {}

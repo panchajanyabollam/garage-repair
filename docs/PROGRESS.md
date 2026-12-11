@@ -1,5 +1,51 @@
 # Progress
 
+## Phase 3: Agent brain, text (2026-12-11)
+
+**Built** (`backend/app/agent/`)
+- LangGraph graph per caller turn (`graph.py`): `prepare` (language detection + pack keyword triage net) ->
+  `forced_transfer` for safety, and for urgent after hours when `transfer_policy.urgent_after_hours=transfer`
+  (never depends on the model) -> `llm` <-> `tools` loop -> `give_up` after `AGENT_MAX_TOOL_STEPS`.
+- Typed tools (`tools.py`) calling only `/v1/agent/*` with a tenant-scoped service token and idempotency keys:
+  classify_triage, lookup_contact, answer_faq, check_service_area, check_availability, create_booking,
+  schedule_callback, take_message, cancel_booking, reschedule_booking, transfer_to_oncall, end_call. Which
+  tools the model may use depends on state (no booking for safety, create_booking only after windows were
+  offered, cancel/reschedule only for the caller's own jobs). Errors return `{"error": ...}` to the model.
+- Prompts: system prompt built from pack + config (stable per config version for prompt caching); per-call
+  facts and triage hints as mid-conversation system notes; fixed EN/ES lines for emergencies, outages and
+  guardrails (`prompts/lines.py`); pack-supplied safety advice.
+- Guardrails (`guardrails.py`): text is released sentence by sentence after checks for prices (unless the
+  tenant quotes prices), card numbers, and pack-defined forbidden DIY advice.
+- LLM layer (`llm/`): Claude via the Anthropic SDK (streaming, prompt caching, thinking off + low effort for
+  live turns, no sampling params), OpenAI fallback, router with a 1.5 s first-token deadline and one
+  fallback retry, `LLMUnavailable` -> fixed line + urgent callback. Usage costed from `config/llm_prices.yaml`
+  into `usage_costs`.
+- Runtime (`runtime.py`): `start` / `turn` / `transfer_failed` for channels; records transcript turns, usage
+  and outcome through the core API. Session store in memory (Redis comes with the voice channel).
+- Core additions: full `/v1/agent/context`, `check_service_area` (zip/city; geocoding later),
+  `/v1/agent/conversations` (+ turns, close), `/v1/agent/usage`, injectable clock for tests, Spanish window
+  labels, `transfer_policy.urgent_after_hours`.
+- Fake LLM (`integrations/fakes/llm.py`): deterministic rule-based receptionist that reads only what a model
+  sees; `FailingLLM` for outages. `python -m app.cli chat --tenant acme [--fake]` (`make chat`).
+
+**Acceptance**
+- Conversation suite (`tests/conversations`): all 20 pack scenarios pass with the fake LLM through the real
+  graph and core API on Postgres, plus failure scenarios: nobody on call, transfer fails, text-channel
+  emergency, first-token timeout -> fallback, both models down, tool error recovery, transcript/usage
+  recorded. Emergencies: 100% transfer (car trapped EN/ES, spring broken after hours, ad-hoc emergency).
+- Real-model nightly eval: `tests/conversations/eval_real.py` + `nightly-evals.yml` (>= 90% and 100% safety).
+  **Pending keys**: runs as soon as `ANTHROPIC_API_KEY` (and optionally `OPENAI_API_KEY`) are repo secrets.
+- Unit: both SDKs exercised against mocked HTTP streams, router fallback rules, guardrails, triage, language,
+  prompt, tool gating, FAQ retrieval. 172 backend tests; 94% coverage on core + agent.
+
+**Known gaps**
+- The 90% real-model pass rate is not measured yet (needs API keys).
+- Sessions live in process memory; multi-instance voice needs the Redis store (phase 4).
+- Service area is zip/city matching until the Maps adapter (spec 12.5).
+- The keyword net can only raise urgency, so "how much is a broken spring?" is triaged urgent (harmless:
+  it changes booking horizon and allows transfer, not the conversation).
+- `send_sms_confirmation`, photo and T3 tools arrive with their channels/phases.
+
 ## Phase 2: Domain core API (2026-12-11)
 
 **Built**

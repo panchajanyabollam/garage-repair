@@ -1,8 +1,14 @@
 name: Nightly evals
 
-# Phase 3 wires the real-model conversation suite (tests/conversations) here, gated on ANTHROPIC_API_KEY.
+# Real-model conversation suite (BUILD_SPEC 18.3 b). Same scripts as the fake-model suite in CI, against
+# Claude (OpenAI fallback). Needs repository secrets ANTHROPIC_API_KEY (and optionally OPENAI_API_KEY);
+# skips cleanly until they exist. Passes at >= 90% overall and 100% on safety scenarios.
 on:
   workflow_dispatch:
+    inputs:
+      repeat:
+        description: Runs per scenario
+        default: "1"
   schedule:
     - cron: "0 7 * * *"
 
@@ -12,6 +18,48 @@ permissions:
 jobs:
   evals:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: doordesk
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d doordesk" --health-interval 3s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DOORDESK_INTEGRATION: "1"
+      DATABASE_URL: postgresql+asyncpg://app_user:app_user@localhost:5432/doordesk
+      DATABASE_ADMIN_URL: postgresql+asyncpg://admin_user:admin_user@localhost:5432/doordesk
+      DATABASE_MIGRATOR_URL: postgresql+asyncpg://migrator:migrator@localhost:5432/doordesk
+      LLM_PROVIDER: anthropic
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     steps:
-      - name: Real-model evals (phase 3)
-        run: echo "Conversation suite arrives in phase 3."
+      - name: Skip without an Anthropic key
+        id: gate
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "No ANTHROPIC_API_KEY secret yet; skipping."; echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+      - uses: astral-sh/setup-uv@v6
+        if: steps.gate.outputs.run == 'true'
+      - if: steps.gate.outputs.run == 'true'
+        run: uv python install 3.12 && uv sync --frozen
+      - if: steps.gate.outputs.run == 'true'
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -d doordesk -f ../infra/docker/postgres/01-roles.sql
+          uv run alembic upgrade head
+          uv run python -m app.core.seed
+      - name: Run real-model conversation suite
+        if: steps.gate.outputs.run == 'true'
+        run: uv run python -m tests.conversations.eval_real --repeat "${{ inputs.repeat || '1' }}" --report evals.json
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.gate.outputs.run == 'true'
+        with:
+          name: evals
+          path: backend/evals.json

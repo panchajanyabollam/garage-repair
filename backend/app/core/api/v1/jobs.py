@@ -10,7 +10,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
-from app.core.api.deps import Cfg, Db, Holds, Limit, TenantId, idempotent, list_page
+from app.core.api.deps import Cfg, Db, Holds, Limit, Now, TenantId, idempotent, list_page
 from app.core.models import Job
 from app.core.schemas.common import (
     AvailabilityOut,
@@ -71,12 +71,13 @@ async def get_availability(
     db: Db,
     cfg: Cfg,
     holds: Holds,
+    now: Now,
     urgency: Urgency = "routine",
     preferred_date: date | None = None,
     limit: int = 4,
 ) -> AvailabilityOut:
     windows = await scheduling.availability(
-        db, cfg, holds, urgency=urgency, preferred_date=preferred_date, limit=min(max(limit, 1), 20)
+        db, cfg, holds, urgency=urgency, preferred_date=preferred_date, limit=min(max(limit, 1), 20), now=now
     )
     return AvailabilityOut(
         windows=[
@@ -89,10 +90,10 @@ async def get_availability(
 
 @router.post("/bookings", response_model=JobOut, status_code=201)
 async def create_booking(
-    request: Request, body: BookingIn, tenant_id: TenantId, db: Db, cfg: Cfg, holds: Holds
+    request: Request, body: BookingIn, tenant_id: TenantId, db: Db, cfg: Cfg, holds: Holds, now: Now
 ) -> JSONResponse:
     async def run() -> Any:
-        job = await scheduling.create_booking(db, cfg, holds, **body.model_dump())
+        job = await scheduling.create_booking(db, cfg, holds, **body.model_dump(), now=now)
         return JobOut.model_validate(job)
 
     return await idempotent(request, db, tenant_id, body, run, status_code=201)
@@ -100,11 +101,18 @@ async def create_booking(
 
 @router.post("/bookings/{job_id}/reschedule", response_model=JobOut)
 async def reschedule(
-    request: Request, job_id: UUID, body: RescheduleIn, tenant_id: TenantId, db: Db, cfg: Cfg, holds: Holds
+    request: Request,
+    job_id: UUID,
+    body: RescheduleIn,
+    tenant_id: TenantId,
+    db: Db,
+    cfg: Cfg,
+    holds: Holds,
+    now: Now,
 ) -> JSONResponse:
     async def run() -> Any:
         job = await scheduling.reschedule_booking(
-            db, cfg, holds, job_id, window_start=body.window_start, hold_token=body.hold_token
+            db, cfg, holds, job_id, window_start=body.window_start, hold_token=body.hold_token, now=now
         )
         return JobOut.model_validate(job)
 

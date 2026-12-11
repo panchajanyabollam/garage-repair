@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import Depends, Query, Request
@@ -33,7 +34,14 @@ def hold_store(request: Request) -> HoldStore | None:
     return store
 
 
+def now(request: Request) -> datetime:
+    """Current time from `app.state.clock` (tests freeze it); defaults to the wall clock."""
+    clock: Callable[[], datetime] | None = getattr(request.app.state, "clock", None)
+    return clock() if clock is not None else datetime.now(UTC)
+
+
 Cfg = Annotated[EffectiveConfig, Depends(effective_config)]
+Now = Annotated[datetime, Depends(now)]
 Holds = Annotated[HoldStore | None, Depends(hold_store)]
 
 

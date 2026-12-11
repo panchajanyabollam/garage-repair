@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -84,6 +85,16 @@ class Settings(BaseSettings):
     LLM_ASYNC_MODEL: str = "claude-sonnet-5-5"
     LLM_FALLBACK_MODEL: str = "gpt-4.1-mini"
     LLM_FIRST_TOKEN_TIMEOUT_MS: int = 1500
+    # "anthropic" (primary) or "fake" (scripted, offline). Unset: fake when USE_FAKES, else anthropic.
+    LLM_PROVIDER: Literal["anthropic", "fake"] | None = None
+    LLM_FALLBACK_PROVIDER: Literal["openai", "none"] = "openai"
+    LLM_VOICE_EFFORT: Literal["low", "medium", "high"] = "low"
+    LLM_VOICE_THINKING: Literal["disabled", "adaptive"] = "disabled"  # latency: off for live turns
+    LLM_VOICE_MAX_TOKENS: int = 600
+    LLM_REQUEST_TIMEOUT_S: float = 20.0
+    # --- agent ---
+    AGENT_MAX_TOOL_STEPS: int = 6
+    CORE_API_URL: str = "http://localhost:8000"  # where the agent reaches the core API
 
     # --- service tokens (agent, workers -> core API) ---
     SERVICE_TOKEN_SECRET: SecretStr = SecretStr(_DEV_SERVICE_TOKEN_SECRET)

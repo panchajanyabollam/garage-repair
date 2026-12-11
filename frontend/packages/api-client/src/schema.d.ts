@@ -675,26 +675,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agent/check_service_area": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Service Area */
+        post: operations["check_service_area_v1_agent_check_service_area_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Conversation */
+        post: operations["start_conversation_v1_agent_conversations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent/conversations/{conversation_id}/turns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Turn */
+        post: operations["add_turn_v1_agent_conversations__conversation_id__turns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent/conversations/{conversation_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close Conversation */
+        post: operations["close_conversation_v1_agent_conversations__conversation_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Usage */
+        post: operations["record_usage_v1_agent_usage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AgentContext */
+        /**
+         * AgentContext
+         * @description Everything the agent's prompt and guardrails need, in one call at conversation start.
+         */
         AgentContext: {
             /** Company Name */
             company_name: string;
             /** Agent Name */
             agent_name: string;
+            /** Persona Tone */
+            persona_tone: string;
+            /** Trade Name */
+            trade_name: {
+                [key: string]: string;
+            };
             /** Languages */
             languages: string[];
             /** Timezone */
             timezone: string;
+            /** Now Local */
+            now_local: string;
+            /** Weekday Local */
+            weekday_local: string;
             /** Open Now */
             open_now: boolean;
             /** Oncall Available */
             oncall_available: boolean;
             /** Job Types */
             job_types: string[];
+            /** Job Type Labels */
+            job_type_labels: components["schemas"]["Labeled"][];
+            /** Greeting */
+            greeting: {
+                [key: string]: string;
+            };
+            /** Trade Rules */
+            trade_rules: string[];
+            /** Safety Advice */
+            safety_advice: {
+                [key: string]: string;
+            } | null;
+            /** Forbidden Advice Patterns */
+            forbidden_advice_patterns: string[];
+            /** Triage */
+            triage: components["schemas"]["TriageRuleOut"][];
+            /** Intake Required */
+            intake_required: string[];
+            /** Intake Helpful */
+            intake_helpful: {
+                [key: string]: string;
+            }[];
+            /** Faq */
+            faq: components["schemas"]["FaqOut"][];
+            /** Allow Booking */
+            allow_booking: boolean;
+            /** Quote Prices */
+            quote_prices: boolean;
+            /** Price Ranges */
+            price_ranges: components["schemas"]["PriceRange"][];
+            /** Urgent After Hours */
+            urgent_after_hours: string;
+            /** Transfer Fallback */
+            transfer_fallback: string;
             /** Config Version */
             config_version: string;
         };
@@ -728,6 +860,11 @@ export interface components {
             urgency: "safety" | "urgent" | "routine";
             /** Preferred Date */
             preferred_date?: string | null;
+            /**
+             * Language
+             * @default en
+             */
+            language: string;
         };
         /** BookingIn */
         BookingIn: {
@@ -1018,6 +1155,20 @@ export interface components {
             /** Marketing Opt In */
             marketing_opt_in?: boolean | null;
         };
+        /** ConversationCloseIn */
+        ConversationCloseIn: {
+            /** Outcome */
+            outcome: string;
+            /** Triage Level */
+            triage_level?: ("safety" | "urgent" | "routine") | null;
+            /** Language */
+            language?: string | null;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+        };
         /** ConversationIn */
         ConversationIn: {
             /**
@@ -1053,6 +1204,18 @@ export interface components {
             last_activity_at: string;
             /** Config Version */
             config_version: string | null;
+        };
+        /** ConversationStartIn */
+        ConversationStartIn: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "voice" | "sms" | "email" | "chat" | "lead";
+            /** Phone */
+            phone?: string | null;
+            /** Config Version */
+            config_version?: string | null;
         };
         /** EffectiveConfig */
         EffectiveConfig: {
@@ -1092,6 +1255,19 @@ export interface components {
             key: string;
             question: components["schemas"]["Localized"];
             answer: components["schemas"]["Localized"];
+        };
+        /** FaqOut */
+        FaqOut: {
+            /** Key */
+            key: string;
+            /** Question */
+            question: {
+                [key: string]: string;
+            };
+            /** Answer */
+            answer: {
+                [key: string]: string;
+            };
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1306,6 +1482,15 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** Labeled */
+        Labeled: {
+            /** Code */
+            code: string;
+            /** En */
+            en: string;
+            /** Es */
+            es: string;
+        };
         /**
          * Localized
          * @description Text in every supported language.
@@ -1461,6 +1646,15 @@ export interface components {
             recording_policy: components["schemas"]["RecordingPolicy"];
             view_policy: components["schemas"]["ViewPolicy"];
         };
+        /** PriceRange */
+        PriceRange: {
+            /** Job Type */
+            job_type: string;
+            /** Min Cents */
+            min_cents: number;
+            /** Max Cents */
+            max_cents: number;
+        };
         /** RecordingPolicy */
         RecordingPolicy: {
             /**
@@ -1518,6 +1712,13 @@ export interface components {
             lead_time_min: number;
             /** Hold Ttl S */
             hold_ttl_s: number;
+        };
+        /** ServiceAreaIn */
+        ServiceAreaIn: {
+            /** Address */
+            address: {
+                [key: string]: unknown;
+            };
         };
         /** SettingsPatch */
         SettingsPatch: {
@@ -1649,6 +1850,17 @@ export interface components {
             channel: "voice" | "chat" | "sms" | "lead";
             /** Caller Phone */
             caller_phone: string;
+            /**
+             * When
+             * @default in_hours
+             * @enum {string}
+             */
+            when: "in_hours" | "after_hours";
+            /**
+             * Given
+             * @default []
+             */
+            given: "existing_booking"[];
             /** Turns */
             turns: string[];
             expect: components["schemas"]["TestExpectation"];
@@ -1685,6 +1897,12 @@ export interface components {
              * @default true
              */
             whisper_message: boolean;
+            /**
+             * Urgent After Hours
+             * @default transfer
+             * @enum {string}
+             */
+            urgent_after_hours: "transfer" | "urgent_callback" | "book_next";
         };
         /** TriageRule */
         TriageRule: {
@@ -1701,6 +1919,64 @@ export interface components {
             };
             /** Llm Criteria */
             llm_criteria: string;
+        };
+        /** TriageRuleOut */
+        TriageRuleOut: {
+            /** Level */
+            level: string;
+            /** Reason */
+            reason: string;
+            /** Llm Criteria */
+            llm_criteria: string;
+            /** Keywords */
+            keywords: {
+                [key: string]: string[];
+            };
+        };
+        /** TurnIn */
+        TurnIn: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "caller" | "agent" | "tool" | "system";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            };
+        };
+        /** UsageIn */
+        UsageIn: {
+            /** Conversation Id */
+            conversation_id?: string | null;
+            /** Call Id */
+            call_id?: string | null;
+            /**
+             * Component
+             * @default llm
+             * @enum {string}
+             */
+            component: "llm" | "retell" | "sms" | "email" | "maps" | "vision";
+            /** Quantity */
+            quantity: number;
+            /**
+             * Unit
+             * @default tokens
+             */
+            unit: string;
+            /** Cost Micros */
+            cost_micros: number;
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            };
         };
         /** UserIn */
         UserIn: {
@@ -1795,6 +2071,12 @@ export interface components {
              * @default []
              */
             trade_rules: string[];
+            safety_advice?: components["schemas"]["Localized"] | null;
+            /**
+             * Forbidden Advice Patterns
+             * @default []
+             */
+            forbidden_advice_patterns: string[];
             /**
              * Faq
              * @default []
@@ -3516,6 +3798,185 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    check_service_area_v1_agent_check_service_area_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceAreaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_conversation_v1_agent_conversations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_turn_v1_agent_conversations__conversation_id__turns_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TurnIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_conversation_v1_agent_conversations__conversation_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationCloseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_usage_v1_agent_usage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -6,7 +6,7 @@ From BUILD_SPEC section 21. Tick them off as they are done. The build continues 
 - [ ] Retell accounts + API keys (staging and prod), billing for numbers and the SMS add-on (needed from phase 4)
 - [ ] A2P 10DLC business profile / brand / campaign in Retell (customer SMS)
 - [ ] Staff alert SMS: decide the provider (open decision); if AWS, an AWS toll-free number + verification
-- [ ] Anthropic API key and OpenAI API key (phase 3 nightly evals)
+- [ ] Anthropic API key and OpenAI API key: add as GitHub repo secrets `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` so `nightly-evals.yml` measures the real-model pass rate (phase 3 acceptance: >= 90%, 100% safety); also put them in your local `.env` with `LLM_PROVIDER=anthropic` to try `make chat` with Claude
 - [ ] AWS accounts (staging, production)
 - [ ] Generate a strong `SERVICE_TOKEN_SECRET` per environment (Secrets Manager) and plan rotation; the dev default must never reach staging/prod
 - [ ] Domain + DNS

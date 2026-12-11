@@ -2429,6 +2429,245 @@
           }
         }
       }
+    },
+    "/v1/agent/check_service_area": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Check Service Area",
+        "operationId": "check_service_area_v1_agent_check_service_area_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceAreaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Check Service Area V1 Agent Check Service Area Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent/conversations": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Start Conversation",
+        "operationId": "start_conversation_v1_agent_conversations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationStartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Start Conversation V1 Agent Conversations Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent/conversations/{conversation_id}/turns": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Add Turn",
+        "operationId": "add_turn_v1_agent_conversations__conversation_id__turns_post",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Add Turn V1 Agent Conversations  Conversation Id  Turns Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent/conversations/{conversation_id}/close": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Close Conversation",
+        "operationId": "close_conversation_v1_agent_conversations__conversation_id__close_post",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationCloseIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Close Conversation V1 Agent Conversations  Conversation Id  Close Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent/usage": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Record Usage",
+        "operationId": "record_usage_v1_agent_usage_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Record Usage V1 Agent Usage Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2443,6 +2682,17 @@
             "type": "string",
             "title": "Agent Name"
           },
+          "persona_tone": {
+            "type": "string",
+            "title": "Persona Tone"
+          },
+          "trade_name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Trade Name"
+          },
           "languages": {
             "items": {
               "type": "string"
@@ -2453,6 +2703,14 @@
           "timezone": {
             "type": "string",
             "title": "Timezone"
+          },
+          "now_local": {
+            "type": "string",
+            "title": "Now Local"
+          },
+          "weekday_local": {
+            "type": "string",
+            "title": "Weekday Local"
           },
           "open_now": {
             "type": "boolean",
@@ -2469,6 +2727,102 @@
             "type": "array",
             "title": "Job Types"
           },
+          "job_type_labels": {
+            "items": {
+              "$ref": "#/components/schemas/Labeled"
+            },
+            "type": "array",
+            "title": "Job Type Labels"
+          },
+          "greeting": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Greeting"
+          },
+          "trade_rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Trade Rules"
+          },
+          "safety_advice": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safety Advice"
+          },
+          "forbidden_advice_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Forbidden Advice Patterns"
+          },
+          "triage": {
+            "items": {
+              "$ref": "#/components/schemas/TriageRuleOut"
+            },
+            "type": "array",
+            "title": "Triage"
+          },
+          "intake_required": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Intake Required"
+          },
+          "intake_helpful": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Intake Helpful"
+          },
+          "faq": {
+            "items": {
+              "$ref": "#/components/schemas/FaqOut"
+            },
+            "type": "array",
+            "title": "Faq"
+          },
+          "allow_booking": {
+            "type": "boolean",
+            "title": "Allow Booking"
+          },
+          "quote_prices": {
+            "type": "boolean",
+            "title": "Quote Prices"
+          },
+          "price_ranges": {
+            "items": {
+              "$ref": "#/components/schemas/PriceRange"
+            },
+            "type": "array",
+            "title": "Price Ranges"
+          },
+          "urgent_after_hours": {
+            "type": "string",
+            "title": "Urgent After Hours"
+          },
+          "transfer_fallback": {
+            "type": "string",
+            "title": "Transfer Fallback"
+          },
           "config_version": {
             "type": "string",
             "title": "Config Version"
@@ -2478,14 +2832,33 @@
         "required": [
           "company_name",
           "agent_name",
+          "persona_tone",
+          "trade_name",
           "languages",
           "timezone",
+          "now_local",
+          "weekday_local",
           "open_now",
           "oncall_available",
           "job_types",
+          "job_type_labels",
+          "greeting",
+          "trade_rules",
+          "safety_advice",
+          "forbidden_advice_patterns",
+          "triage",
+          "intake_required",
+          "intake_helpful",
+          "faq",
+          "allow_booking",
+          "quote_prices",
+          "price_ranges",
+          "urgent_after_hours",
+          "transfer_fallback",
           "config_version"
         ],
-        "title": "AgentContext"
+        "title": "AgentContext",
+        "description": "Everything the agent's prompt and guardrails need, in one call at conversation start."
       },
       "AnswerPolicy": {
         "properties": {
@@ -2563,6 +2936,11 @@
               }
             ],
             "title": "Preferred Date"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "default": "en"
           }
         },
         "additionalProperties": false,
@@ -3617,6 +3995,52 @@
         "type": "object",
         "title": "ContactPatch"
       },
+      "ConversationCloseIn": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "triage_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "safety",
+                  "urgent",
+                  "routine"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Triage Level"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "outcome"
+        ],
+        "title": "ConversationCloseIn"
+      },
       "ConversationIn": {
         "properties": {
           "channel": {
@@ -3710,6 +4134,49 @@
           "config_version"
         ],
         "title": "ConversationOut"
+      },
+      "ConversationStartIn": {
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "sms",
+              "email",
+              "chat",
+              "lead"
+            ],
+            "title": "Channel"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "channel"
+        ],
+        "title": "ConversationStartIn"
       },
       "EffectiveConfig": {
         "properties": {
@@ -3813,6 +4280,35 @@
           "answer"
         ],
         "title": "FaqItem"
+      },
+      "FaqOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "question": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Question"
+          },
+          "answer": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "question",
+          "answer"
+        ],
+        "title": "FaqOut"
       },
       "HTTPValidationError": {
         "properties": {
@@ -4345,6 +4841,29 @@
         ],
         "title": "JobType"
       },
+      "Labeled": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "en": {
+            "type": "string",
+            "title": "En"
+          },
+          "es": {
+            "type": "string",
+            "title": "Es"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "en",
+          "es"
+        ],
+        "title": "Labeled"
+      },
       "Localized": {
         "properties": {
           "en": {
@@ -4792,6 +5311,29 @@
         ],
         "title": "Policies"
       },
+      "PriceRange": {
+        "properties": {
+          "job_type": {
+            "type": "string",
+            "title": "Job Type"
+          },
+          "min_cents": {
+            "type": "integer",
+            "title": "Min Cents"
+          },
+          "max_cents": {
+            "type": "integer",
+            "title": "Max Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_type",
+          "min_cents",
+          "max_cents"
+        ],
+        "title": "PriceRange"
+      },
       "RecordingPolicy": {
         "properties": {
           "record": {
@@ -4930,6 +5472,21 @@
         ],
         "title": "SchedulingSettings",
         "description": "Built-in scheduler inputs (from the prototype's slot-window logic)."
+      },
+      "ServiceAreaIn": {
+        "properties": {
+          "address": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Address"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "title": "ServiceAreaIn"
       },
       "SettingsPatch": {
         "properties": {
@@ -5251,6 +5808,24 @@
             "type": "string",
             "title": "Caller Phone"
           },
+          "when": {
+            "type": "string",
+            "enum": [
+              "in_hours",
+              "after_hours"
+            ],
+            "title": "When",
+            "default": "in_hours"
+          },
+          "given": {
+            "items": {
+              "type": "string",
+              "const": "existing_booking"
+            },
+            "type": "array",
+            "title": "Given",
+            "default": []
+          },
           "turns": {
             "items": {
               "type": "string"
@@ -5370,6 +5945,16 @@
             "type": "boolean",
             "title": "Whisper Message",
             "default": true
+          },
+          "urgent_after_hours": {
+            "type": "string",
+            "enum": [
+              "transfer",
+              "urgent_callback",
+              "book_next"
+            ],
+            "title": "Urgent After Hours",
+            "default": "transfer"
           }
         },
         "additionalProperties": false,
@@ -5427,6 +6012,149 @@
           "llm_criteria"
         ],
         "title": "TriageRule"
+      },
+      "TriageRuleOut": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "title": "Level"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "llm_criteria": {
+            "type": "string",
+            "title": "Llm Criteria"
+          },
+          "keywords": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Keywords"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "reason",
+          "llm_criteria",
+          "keywords"
+        ],
+        "title": "TriageRuleOut"
+      },
+      "TurnIn": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "caller",
+              "agent",
+              "tool",
+              "system"
+            ],
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "default": ""
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "title": "TurnIn"
+      },
+      "UsageIn": {
+        "properties": {
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "component": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "retell",
+              "sms",
+              "email",
+              "maps",
+              "vision"
+            ],
+            "title": "Component",
+            "default": "llm"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Quantity"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": "tokens"
+          },
+          "cost_micros": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cost Micros"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "quantity",
+          "cost_micros"
+        ],
+        "title": "UsageIn"
       },
       "UserIn": {
         "properties": {
@@ -5702,6 +6430,24 @@
             },
             "type": "array",
             "title": "Trade Rules",
+            "default": []
+          },
+          "safety_advice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Localized"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "forbidden_advice_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Forbidden Advice Patterns",
             "default": []
           },
           "faq": {

@@ -18,7 +18,9 @@ Needs Docker (with Compose v2), `make`, [uv](https://docs.astral.sh/uv/), Node 2
 make setup     # .env from .env.example, backend + frontend deps
 make up        # build + start postgres, redis, localstack, mailpit, migrate+seed, api, worker, outbox relay, web; waits for health
 make test      # backend (pytest) + frontend (vitest) unit tests, no services needed
-make test-integration   # backend tests against the running stack
+make test-integration   # backend tests + conversation suite against the running stack
+make chat FAKE=1         # talk to the receptionist agent in the terminal (offline model)
+make chat TENANT=solo    # with Claude: set LLM_PROVIDER=anthropic and ANTHROPIC_API_KEY in .env
 make lint typecheck
 make down      # stop (make clean also deletes the database volume)
 ```

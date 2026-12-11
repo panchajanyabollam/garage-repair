@@ -23,6 +23,9 @@ class TransferPolicy(_Strict):
     retries: int = Field(ge=0, le=3)
     fallback: Literal["urgent_sms", "urgent_callback", "voicemail"]
     whisper_message: bool = True
+    # Urgent (not safety) problems outside business hours: transfer live, take an urgent callback,
+    # or book the next open window (BUILD_SPEC 8.1 "urgent+after_hours -> same as safety per policy").
+    urgent_after_hours: Literal["transfer", "urgent_callback", "book_next"] = "transfer"
 
 
 class AnswerPolicy(_Strict):
