@@ -15,13 +15,16 @@ From BUILD_SPEC section 21. Tick them off as they are done. The build continues 
 - [ ] Generate a strong `SERVICE_TOKEN_SECRET` per environment (Secrets Manager) and plan rotation; the dev default must never reach staging/prod
 - [ ] Domain + DNS
 - [x] Clerk application with Organizations; repo secrets `CLERK_PUBLISHABLE_KEY` + `CLERK_SECRET_KEY` (2026-12-11). Issuer/JWKS come from the publishable key. Staging/prod: also set `CLERK_AUTHORIZED_PARTIES` to the app origin
-- [ ] Stripe account (test mode first) (phase 7): a product per plan with a monthly base price and a metered
+- [ ] Stripe account (test mode first) (phase 7). Blocked for now (Stripe is invite-only in India); billing runs on
+      the stand-in until an account is possible: a product per plan with a monthly base price and a metered
       minutes price tied to a Billing Meter with event name `doordesk_minutes` (sum; first N minutes free tier);
       put the ids in `STRIPE_PRICES` ({"tier1": {"base": "price_..", "metered": "price_.."}}), `STRIPE_SECRET_KEY`,
       a webhook endpoint `/v1/webhooks/stripe` (events: checkout.session.completed, customer.subscription.*,
       invoice.paid, invoice.payment_failed) -> `STRIPE_WEBHOOK_SECRET`; turn on the Customer Portal
 - [ ] Staging: `RETELL_BUY_NUMBERS=true` (lets signup buy a real number); schedule `app.cli billing-sweep` (hourly) and `app.cli report-usage` (daily)
-- [ ] Postmark server + sender domain with DKIM/SPF (phase 5): set `POSTMARK_SERVER_TOKEN`, `EMAIL_FROM`
+- [ ] Email via AWS SES (replaces Postmark, 2026-12-11): verify a sender identity in SES (us-east-1), best a
+      domain with DKIM once there is one, set `EMAIL_FROM` to it; request SES production access (until then SES
+      only delivers to verified addresses). `EMAIL_BACKEND=ses` (default when not using fakes)
 - [ ] Staff-alert SMS: decide `STAFF_SMS_PROVIDER` (aws|retell|none). AWS needs a toll-free/10DLC origination number (`AWS_SMS_ORIGINATION_NUMBER`)
 - [ ] Retell SMS: A2P registration for tenant numbers, and an SMS chat agent whose first message is `{{message}}` (`RETELL_SMS_NOTIFY_AGENT_ID`)
 - [ ] Spanish Retell voice (`RETELL_DEFAULT_VOICE_ES`), when Spanish is switched on

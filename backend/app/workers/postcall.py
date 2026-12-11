@@ -542,20 +542,27 @@ async def store_recording(deps: PostCallDeps, tenant_id: uuid.UUID, call_id: uui
 
 def build_postcall_deps(settings: Settings) -> PostCallDeps:
     from app.agent.factory import provider
-    from app.integrations.messaging.email_senders import PostmarkEmail, SmtpEmail
+    from app.integrations.messaging.email_senders import PostmarkEmail, SesEmail, SmtpEmail
     from app.integrations.messaging.sms_senders import AwsSms, NoSms, RetellSms
 
     email: EmailSender
     blobs: BlobStore
     staff: SmsSender
     customer: SmsSender
-    backend = settings.EMAIL_BACKEND or ("fake" if settings.USE_FAKES else "postmark")
+    backend = settings.EMAIL_BACKEND or ("fake" if settings.USE_FAKES else "ses")
     if backend == "fake":
         from app.integrations.fakes.messaging import FakeEmail
 
         email = FakeEmail()
     elif backend == "smtp":
         email = SmtpEmail(settings.SMTP_URL, settings.EMAIL_FROM)
+    elif backend == "ses":
+        email = SesEmail(
+            settings.EMAIL_FROM,
+            settings.AWS_REGION,
+            settings.AWS_ENDPOINT_URL,
+            settings.SES_CONFIGURATION_SET,
+        )
     else:
         if settings.POSTMARK_SERVER_TOKEN is None:
             raise RuntimeError("EMAIL_BACKEND=postmark needs POSTMARK_SERVER_TOKEN")

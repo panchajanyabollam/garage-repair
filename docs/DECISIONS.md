@@ -85,3 +85,5 @@
 | 2026-12-11 | 7 | Cross-tenant sweeps (dunning, usage) read tenant ids with the admin engine, then work in each tenant's RLS session. | Same pattern as the reminder sweep. |
 | 2026-12-11 | 7 | Clerk issuer + JWKS URL are derived from the publishable key (`pk_*` = base64 of the Frontend API host). | One secret pair to configure; matches Clerk docs. |
 | 2026-12-11 | 7 | Wizard keeps team, hours, calendar on the existing Settings pages; the wizard covers company, plan, number + forwarding, test call, checklist. | Smaller first version; same data either way. |
+| 2026-12-11 | 7 | Transactional email moves from Postmark to AWS SES (`SesEmail`, SES v2 SendEmail); Postmark stays as an option. Default when not on fakes: `ses`. | Postmark refused the account without a domain; AWS is already the platform. |
+| 2026-12-11 | 7 | Billing stays on the Stripe stand-in until a Stripe account is possible (India invite-only). | Nothing else depends on real billing; the adapter is unchanged. |
