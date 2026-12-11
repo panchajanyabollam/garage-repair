@@ -96,6 +96,20 @@ async def retell_reconcile(args: argparse.Namespace) -> None:
     )
 
 
+async def retell_check(args: argparse.Namespace) -> None:
+    from app.channels.voice.retell.contract_check import run_check
+    from app.channels.voice.retell.router import build_voice_deps
+
+    settings = get_settings()
+    if settings.USE_FAKES:
+        raise SystemExit("set USE_FAKES=false and RETELL_API_KEY to check against the real Retell API")
+    res = await run_check(build_voice_deps(settings), resolve_tenant(args.tenant))
+    for name, passed, detail in res.steps:
+        print(f"{'PASS' if passed else 'FAIL'}  {name}  {detail}")
+    print("\nvoices (first 40):\n  " + "\n  ".join(res.voices))
+    sys.exit(0 if res.ok else 1)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -110,6 +124,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--no-number", action="store_true", help="agents only, don't buy a number")
     p = sub.add_parser("retell-reconcile", help="store Retell calls we have no record of")
     p.add_argument("--minutes", type=int, default=120)
+    p = sub.add_parser("retell-check", help="validate our Retell API calls against the real API (no number)")
+    p.add_argument("--tenant", default="acme")
     args = parser.parse_args(argv)
     if args.command == "chat":
         asyncio.run(chat(args))
@@ -117,6 +133,8 @@ def main(argv: list[str] | None = None) -> None:
         asyncio.run(retell_provision(args))
     elif args.command == "retell-reconcile":
         asyncio.run(retell_reconcile(args))
+    elif args.command == "retell-check":
+        asyncio.run(retell_check(args))
 
 
 if __name__ == "__main__":

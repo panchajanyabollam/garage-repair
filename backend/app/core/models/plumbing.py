@@ -80,13 +80,22 @@ class UsageCost(TenantMixin, Base):
 
 
 class Notification(IdMixin, TenantMixin, Base):
+    """One message to one recipient. `dedupe_key` makes every send idempotent across worker retries;
+    reminders are rows with `due_at` in the future (status scheduled) picked up by the reminder sweep."""
+
     __tablename__ = "notifications"
-    channel: Mapped[str] = mapped_column(String(8))
+    __table_args__ = (UniqueConstraint("tenant_id", "dedupe_key"),)
+    channel: Mapped[str] = mapped_column(String(8))  # email|sms|push
     to: Mapped[str] = mapped_column(String(320))
     template: Mapped[str] = mapped_column(String(64))
-    status: Mapped[str] = mapped_column(String(16), default="queued")
+    status: Mapped[str] = mapped_column(String(16), default="queued")  # queued|scheduled|sent|skipped|failed
     provider_ref: Mapped[str | None] = mapped_column(String(100))
     error: Mapped[str | None] = mapped_column(Text)
+    dedupe_key: Mapped[str | None] = mapped_column(String(200))
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    call_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
 
 
 class AuditLog(Base):

@@ -1,0 +1,6 @@
+# Unit prices for usage_costs (config, not code). Micros of USD. Check vendor price pages when changing.
+# Retell calls normally carry their own `call_cost` (cents); the per-minute price is only the fallback.
+retell_voice_per_minute_micros: 70000      # ~$0.07/min all-in estimate
+retell_sms_per_segment_micros: 10000
+aws_sms_per_segment_micros: 8000           # toll-free, US
+postmark_per_email_micros: 1250            # $1.25 / 1000

@@ -27,6 +27,7 @@ class FakeRetellAPI:
     numbers: dict[str, dict[str, Any]] = field(default_factory=dict)
     calls: dict[str, dict[str, Any]] = field(default_factory=dict)
     web_calls: list[dict[str, Any]] = field(default_factory=list)
+    sms: list[dict[str, Any]] = field(default_factory=list)
     unavailable_area_codes: set[int] = field(default_factory=set)
     log: list[tuple[str, Any]] = field(default_factory=list)
     _ids: itertools.count[int] = field(default_factory=lambda: itertools.count(1))
@@ -130,6 +131,31 @@ class FakeRetellAPI:
             "ice_servers": [],
             "expires_at": int(time.time() * 1000) + 30_000,
         }
+
+    async def create_sms_chat(self, body: dict[str, Any]) -> dict[str, Any]:
+        self.log.append(("create_sms_chat", body))
+        if not body.get("from_number") or not body.get("to_number"):
+            raise RetellAPIError(422, "from_number and to_number are required")
+        self.sms.append(body)
+        return {
+            "chat_id": self._id("chat"),
+            "agent_id": body.get("override_agent_id") or "",
+            "chat_status": "ongoing",
+        }
+
+    async def list_voices(self) -> list[dict[str, Any]]:
+        return [
+            {"voice_id": "retell-default-en", "voice_name": "Fake EN", "provider": "fake"},
+            {"voice_id": "retell-default-es", "voice_name": "Fake ES", "provider": "fake"},
+        ]
+
+    async def delete_agent(self, agent_id: str) -> None:
+        self.log.append(("delete_agent", agent_id))
+        self.agents.pop(agent_id, None)
+
+    async def delete_retell_llm(self, llm_id: str) -> None:
+        self.log.append(("delete_retell_llm", llm_id))
+        self.llms.pop(llm_id, None)
 
     async def aclose(self) -> None:
         return None

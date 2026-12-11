@@ -111,6 +111,12 @@ class Settings(BaseSettings):
     POSTMARK_SERVER_TOKEN: SecretStr | None = None
     POSTMARK_INBOUND_SECRET: SecretStr | None = None
     SMTP_URL: str = "smtp://localhost:1025"  # mailpit in dev
+    # fake: captured in memory; smtp: SMTP_URL (mailpit locally); postmark: POSTMARK_SERVER_TOKEN.
+    # Unset: fake when USE_FAKES, else postmark.
+    EMAIL_BACKEND: Literal["fake", "smtp", "postmark"] | None = None
+    EMAIL_FROM: str = "DoorDesk <calls@doordesk.example>"
+    # Customer texts go through this Retell SMS chat agent ("AI speaks first", message in {{message}}).
+    RETELL_SMS_NOTIFY_AGENT_ID: str | None = None
 
     # --- Google / Microsoft / CRMs / lead sources ---
     GOOGLE_CLIENT_ID: str | None = None

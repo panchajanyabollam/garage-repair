@@ -355,6 +355,13 @@ async def upsert_retell_agent(
     return row
 
 
+async def forget_retell_agents(db: AsyncSession) -> None:
+    """Drop local agent records (after the contract check deleted them in Retell)."""
+    for row in (await db.scalars(select(RetellAgent))).all():
+        await db.delete(row)
+    await db.flush()
+
+
 async def numbers(db: AsyncSession) -> list[PhoneNumber]:
     return list((await db.scalars(select(PhoneNumber).order_by(PhoneNumber.e164))).all())
 
