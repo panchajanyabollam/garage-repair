@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from app.core.api.deps import Db, Limit, TenantId, idempotent, list_page
 from app.core.auth.principal import Owner, Staff
-from app.core.models import OncallSchedule, Technician, User
+from app.core.models import OncallSchedule, Technician, Tenant, User
 from app.core.schemas.common import (
     OncallCurrentOut,
     OncallShiftIn,
@@ -25,7 +25,7 @@ from app.core.schemas.common import (
     UserOut,
     UserPatch,
 )
-from app.core.services import people
+from app.core.services import billing, people
 
 router = APIRouter(prefix="/v1", tags=["people"], dependencies=[Staff])
 
@@ -38,6 +38,9 @@ async def list_users(db: Db, limit: Limit = 50, cursor: UUID | None = None) -> d
 @router.post("/users", response_model=UserOut, status_code=201, dependencies=[Owner])
 async def create_user(request: Request, body: UserIn, tenant_id: TenantId, db: Db) -> JSONResponse:
     async def run() -> Any:
+        tenant = await db.get(Tenant, tenant_id)
+        if tenant is not None:
+            await billing.check_limit(db, tenant, "users", await people.count_users(db))
         return UserOut.model_validate(await people.create_user(db, tenant_id, body.model_dump()))
 
     return await idempotent(request, db, tenant_id, body, run, status_code=201)

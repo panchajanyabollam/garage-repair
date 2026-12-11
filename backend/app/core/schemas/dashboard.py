@@ -90,6 +90,9 @@ class BillingOut(Out):
     minutes_used: float
     usage: dict[str, UsageLine]
     stripe_customer: bool
+    billing_status: str = "none"
+    trial_ends_at: datetime | None = None
+    grace_until: datetime | None = None
 
 
 class DevLogin(Out):

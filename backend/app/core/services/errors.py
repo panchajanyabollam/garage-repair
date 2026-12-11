@@ -40,3 +40,10 @@ class SlotTaken(Conflict):
 
 class HoldInvalid(Conflict):
     code = "hold_invalid"
+
+
+class PlanLimit(ServiceError):
+    """The tenant's plan doesn't include this (feature off or limit reached)."""
+
+    status_code = 402
+    code = "plan_limit"

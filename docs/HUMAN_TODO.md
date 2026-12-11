@@ -14,8 +14,13 @@ From BUILD_SPEC section 21. Tick them off as they are done. The build continues 
 - [ ] AWS accounts (staging, production)
 - [ ] Generate a strong `SERVICE_TOKEN_SECRET` per environment (Secrets Manager) and plan rotation; the dev default must never reach staging/prod
 - [ ] Domain + DNS
-- [ ] Clerk application (phase 6): enable Organizations; set `CLERK_ISSUER` (Frontend API URL), `CLERK_JWKS_URL` (or `CLERK_JWT_KEY`), `CLERK_AUTHORIZED_PARTIES`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`; then wire the Clerk sign-in UI
-- [ ] Stripe account + products/prices (phase 7)
+- [x] Clerk application with Organizations; repo secrets `CLERK_PUBLISHABLE_KEY` + `CLERK_SECRET_KEY` (2026-12-11). Issuer/JWKS come from the publishable key. Staging/prod: also set `CLERK_AUTHORIZED_PARTIES` to the app origin
+- [ ] Stripe account (test mode first) (phase 7): a product per plan with a monthly base price and a metered
+      minutes price tied to a Billing Meter with event name `doordesk_minutes` (sum; first N minutes free tier);
+      put the ids in `STRIPE_PRICES` ({"tier1": {"base": "price_..", "metered": "price_.."}}), `STRIPE_SECRET_KEY`,
+      a webhook endpoint `/v1/webhooks/stripe` (events: checkout.session.completed, customer.subscription.*,
+      invoice.paid, invoice.payment_failed) -> `STRIPE_WEBHOOK_SECRET`; turn on the Customer Portal
+- [ ] Staging: `RETELL_BUY_NUMBERS=true` (lets signup buy a real number); schedule `app.cli billing-sweep` (hourly) and `app.cli report-usage` (daily)
 - [ ] Postmark server + sender domain with DKIM/SPF (phase 5): set `POSTMARK_SERVER_TOKEN`, `EMAIL_FROM`
 - [ ] Staff-alert SMS: decide `STAFF_SMS_PROVIDER` (aws|retell|none). AWS needs a toll-free/10DLC origination number (`AWS_SMS_ORIGINATION_NUMBER`)
 - [ ] Retell SMS: A2P registration for tenant numbers, and an SMS chat agent whose first message is `{{message}}` (`RETELL_SMS_NOTIFY_AGENT_ID`)

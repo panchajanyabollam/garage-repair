@@ -8,6 +8,7 @@ is the source of truth for permissions (Clerk role `o.rol` is informational).
 
 from __future__ import annotations
 
+import base64
 from dataclasses import dataclass
 from typing import Any
 
@@ -46,11 +47,13 @@ class ClerkVerifier:
 
     @classmethod
     def from_settings(cls, s: Settings) -> ClerkVerifier | None:
-        if not (s.CLERK_JWT_KEY or s.CLERK_JWKS_URL):
+        issuer = s.CLERK_ISSUER or frontend_api_url(s.CLERK_PUBLISHABLE_KEY)
+        jwks_url = s.CLERK_JWKS_URL or (f"{issuer}/.well-known/jwks.json" if issuer else None)
+        if not (s.CLERK_JWT_KEY or jwks_url):
             return None
         return cls(
-            issuer=s.CLERK_ISSUER,
-            jwks_url=None if s.CLERK_JWT_KEY else s.CLERK_JWKS_URL,
+            issuer=issuer,
+            jwks_url=None if s.CLERK_JWT_KEY else jwks_url,
             public_key=s.CLERK_JWT_KEY,
             authorized_parties=s.CLERK_AUTHORIZED_PARTIES,
         )
@@ -85,3 +88,18 @@ class ClerkVerifier:
             org_role=org.get("rol"),
             session_id=claims.get("sid"),
         )
+
+
+def frontend_api_url(publishable_key: str | None) -> str | None:
+    """Clerk publishable keys are `pk_(test|live)_` + base64("<frontend api host>$"). The Frontend API URL
+    is the session token issuer and serves the JWKS, so the publishable key alone is enough to verify."""
+    if not publishable_key or not publishable_key.startswith(("pk_test_", "pk_live_")):
+        return None
+    encoded = publishable_key.split("_", 2)[2]
+    try:
+        host = base64.b64decode(encoded + "=" * (-len(encoded) % 4)).decode().rstrip("$")
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if not host or "/" in host or " " in host:
+        return None
+    return f"https://{host}"

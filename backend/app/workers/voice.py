@@ -1,12 +1,10 @@
-"""Voice workers (BUILD_SPEC 9.2, 9.5): Retell provisioning and missed-call reconciliation."""
+"""Voice workers (BUILD_SPEC 9.5): missed-call reconciliation. Provisioning lives in workers/onboarding.py."""
 
 from __future__ import annotations
 
 import time
-import uuid
 from functools import lru_cache
 
-from app.channels.voice.retell.agent_provisioner import provision_tenant
 from app.channels.voice.retell.llm_ws import VoiceDeps
 from app.channels.voice.retell.reconcile import reconcile
 from app.channels.voice.retell.router import build_voice_deps
@@ -23,17 +21,6 @@ DEFAULT_WINDOW_MS = 2 * 3600 * 1000
 @lru_cache
 def deps() -> VoiceDeps:
     return build_voice_deps(get_settings())
-
-
-@handler("provisioner")
-async def provisioner(message: Message) -> None:
-    """tenant.created / tenant.config_changed -> create or update the tenant's Retell agents and number.
-    Idempotent: a second run updates in place (no second number is bought)."""
-    body = message.body
-    payload = body.get("payload") or body
-    tenant_id = uuid.UUID(str(payload.get("tenant_id") or body["tenant_id"]))
-    area_codes = [int(c) for c in payload.get("area_codes") or []]
-    await provision_tenant(deps(), tenant_id, area_codes=area_codes)
 
 
 @handler("reconciler")

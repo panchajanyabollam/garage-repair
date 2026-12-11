@@ -992,6 +992,188 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signup
+         * @description Signed-in Clerk user + an organization that has no company yet -> new company (owner = caller).
+         */
+        post: operations["signup_v1_signup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dev Signup
+         * @description Local/CI signup without Clerk: returns a dev session for the new owner. Never in staging/prod.
+         */
+        post: operations["dev_signup_v1_dev_signup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Onboarding */
+        get: operations["get_onboarding_v1_onboarding_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/onboarding/steps/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Step */
+        post: operations["complete_step_v1_onboarding_steps__key__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/onboarding/provisioning/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Provisioning
+         * @description Re-run the provisioner: failed steps retry from where they stopped; waiting steps are re-checked.
+         */
+        post: operations["retry_provisioning_v1_onboarding_provisioning_retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/onboarding/forwarding/{carrier}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Forwarding */
+        get: operations["forwarding_v1_onboarding_forwarding__carrier__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plans */
+        get: operations["plans_v1_plans_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Checkout */
+        post: operations["checkout_v1_billing_checkout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Portal */
+        post: operations["portal_v1_billing_portal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/billing/complete-checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dev Complete Checkout
+         * @description Fake billing only: act as Stripe finishing Checkout (completed + trialing subscription).
+         */
+        post: operations["dev_complete_checkout_v1_dev_billing_complete_checkout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1116,6 +1298,15 @@ export interface components {
             };
             /** Stripe Customer */
             stripe_customer: boolean;
+            /**
+             * Billing Status
+             * @default none
+             */
+            billing_status: string;
+            /** Trial Ends At */
+            trial_ends_at?: string | null;
+            /** Grace Until */
+            grace_until?: string | null;
         };
         /** BookingIn */
         BookingIn: {
@@ -1350,6 +1541,13 @@ export interface components {
             /** Due At */
             due_at?: string | null;
         };
+        /** CarrierOut */
+        CarrierOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
         /** CatalogItem */
         CatalogItem: {
             /** Job Type */
@@ -1359,6 +1557,31 @@ export interface components {
             min_cents: number;
             /** Max Cents */
             max_cents: number;
+        };
+        /** ChecklistItem */
+        ChecklistItem: {
+            /** Step */
+            step: string;
+            /** Label */
+            label: string;
+            /** Blocking */
+            blocking: boolean;
+            /** Status */
+            status: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Attempts
+             * @default 0
+             */
+            attempts: number;
+            /** Error */
+            error?: string | null;
+        };
+        /** CheckoutIn */
+        CheckoutIn: {
+            /** Plan Code */
+            plan_code: string;
         };
         /** ContactIn */
         ContactIn: {
@@ -1562,6 +1785,32 @@ export interface components {
             answer: {
                 [key: string]: string;
             };
+        };
+        /** ForwardingOut */
+        ForwardingOut: {
+            /** Carrier */
+            carrier: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "codes" | "settings";
+            /** All */
+            all?: string | null;
+            /** No Answer */
+            no_answer?: string | null;
+            /** Busy */
+            busy?: string | null;
+            /** Unreachable */
+            unreachable?: string | null;
+            /** Cancel All */
+            cancel_all?: string | null;
+            /** Cancel Conditional */
+            cancel_conditional?: string | null;
+            /** Steps */
+            steps?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1848,6 +2097,36 @@ export interface components {
             /** Recipients */
             recipients: ("owner" | "oncall" | "office")[];
         };
+        /** OnboardingOut */
+        OnboardingOut: {
+            /** Tenant Status */
+            tenant_status: string;
+            /** Billing Status */
+            billing_status: string;
+            /** Trial Ends At */
+            trial_ends_at?: string | null;
+            /** Completed */
+            completed: string[];
+            /** Wizard Steps */
+            wizard_steps: string[];
+            /** Business Phone */
+            business_phone?: string | null;
+            /** Area Codes */
+            area_codes: number[];
+            /** Carrier */
+            carrier?: string | null;
+            /** Number */
+            number?: string | null;
+            /** A2P Status */
+            a2p_status?: string | null;
+            forwarding?: components["schemas"]["ForwardingOut"] | null;
+            /** Carriers */
+            carriers: components["schemas"]["CarrierOut"][];
+            /** Checklist */
+            checklist: components["schemas"]["ChecklistItem"][];
+            /** Live */
+            live: boolean;
+        };
         /** OncallCurrentOut */
         OncallCurrentOut: {
             /** Ring List */
@@ -1968,6 +2247,23 @@ export interface components {
             name: string;
             /** Tone */
             tone: string;
+        };
+        /** PlanInfo */
+        PlanInfo: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Included Minutes */
+            included_minutes: number;
+            /** Features */
+            features: {
+                [key: string]: unknown;
+            };
+            /** Limits */
+            limits: {
+                [key: string]: unknown;
+            };
         };
         /** PlanOut */
         PlanOut: {
@@ -2090,6 +2386,50 @@ export interface components {
             };
             /** Business Shape */
             business_shape?: ("solo" | "team") | null;
+        };
+        /** SignupIn */
+        SignupIn: {
+            /** Company Name */
+            company_name: string;
+            /** Owner Name */
+            owner_name: string;
+            /** Owner Email */
+            owner_email?: string | null;
+            /** Business Phone */
+            business_phone?: string | null;
+            /**
+             * Business Shape
+             * @default team
+             * @enum {string}
+             */
+            business_shape: "solo" | "team";
+            /**
+             * Timezone
+             * @default America/Chicago
+             */
+            timezone: string;
+            /**
+             * Languages
+             * @default [
+             *       "en"
+             *     ]
+             */
+            languages: ("en" | "es")[];
+        };
+        /** SignupOut */
+        SignupOut: {
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Token */
+            token?: string | null;
         };
         /** TechJobOut */
         TechJobOut: {
@@ -2424,6 +2764,11 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** UrlOut */
+        UrlOut: {
+            /** Url */
+            url: string;
+        };
         /** UsageIn */
         UsageIn: {
             /** Conversation Id */
@@ -2673,6 +3018,16 @@ export interface components {
             label: string;
             /** Hold Token */
             hold_token: string | null;
+        };
+        /** WizardStepIn */
+        WizardStepIn: {
+            /**
+             * Data
+             * @default {}
+             */
+            data: {
+                [key: string]: unknown;
+            };
         };
     };
     responses: never;
@@ -4860,6 +5215,271 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TechTransferOut"][];
+                };
+            };
+        };
+    };
+    signup_v1_signup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dev_signup_v1_dev_signup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_onboarding_v1_onboarding_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingOut"];
+                };
+            };
+        };
+    };
+    complete_step_v1_onboarding_steps__key__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WizardStepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_provisioning_v1_onboarding_provisioning_retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingOut"];
+                };
+            };
+        };
+    };
+    forwarding_v1_onboarding_forwarding__carrier__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                carrier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForwardingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plans_v1_plans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanInfo"][];
+                };
+            };
+        };
+    };
+    checkout_v1_billing_checkout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UrlOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_v1_billing_portal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UrlOut"];
+                };
+            };
+        };
+    };
+    dev_complete_checkout_v1_dev_billing_complete_checkout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingOut"];
                 };
             };
         };

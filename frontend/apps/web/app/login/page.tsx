@@ -1,13 +1,15 @@
 "use client";
 
+import { SignIn } from "@clerk/nextjs";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Card } from "@/components/ui";
 import { api, must } from "@/lib/api";
 import { setStoredToken } from "@/lib/auth";
+import { clerkEnabled } from "@/lib/clerk";
 
-// Dev login: pick a demo user. Production sign-in is Clerk (see docs/HUMAN_TODO.md for keys).
+// Clerk sign-in when Clerk is configured; dev login (pick a demo user) where the API allows it (local/CI).
 export default function LoginPage() {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -26,8 +28,17 @@ export default function LoginPage() {
   return (
     <main className="mx-auto max-w-xl p-8">
       <h1 className="text-2xl font-semibold">Sign in</h1>
-      {logins.isError && <p className="mt-4 text-slate-600">Sign-in isn&apos;t available here.</p>}
-      <p className="mt-1 text-sm text-slate-500">Demo accounts (development only).</p>
+      {clerkEnabled && (
+        <div className="mt-6">
+          <SignIn routing="hash" signUpUrl="/signup" fallbackRedirectUrl="/app" />
+        </div>
+      )}
+      {logins.isError && !clerkEnabled && <p className="mt-4 text-slate-600">Sign-in isn&apos;t available here.</p>}
+      {logins.data && logins.data.length > 0 && (
+        <p className="mt-6 text-sm text-slate-500">
+          Demo accounts (development only). New company? <a className="underline" href="/signup">Sign up</a>
+        </p>
+      )}
       <div className="mt-6 space-y-4">
         {[...byCompany.entries()].map(([company, users]) => (
           <Card key={company}>

@@ -120,6 +120,15 @@ class Settings(BaseSettings):
     BLOB_BACKEND: Literal["memory", "s3"] = "s3"
     STRIPE_SECRET_KEY: SecretStr | None = None
     STRIPE_WEBHOOK_SECRET: SecretStr | None = None
+    # "fake" (in memory) or "stripe". Unset: fake when USE_FAKES, else stripe.
+    BILLING_BACKEND: Literal["fake", "stripe"] | None = None
+    # Price ids per plan code, overriding the plans table: {"tier1": {"base": "price_..", "metered": ".."}}
+    STRIPE_PRICES: dict[str, dict[str, str]] = {}
+    STRIPE_METER_EVENT_NAME: str = "doordesk_minutes"  # Billing Meter event_name for call minutes
+    BILLING_TRIAL_DAYS: int = 14
+    BILLING_GRACE_DAYS: int = 7  # dunning: past_due this long, then the tenant is paused
+    # Buying real Retell numbers costs money: off unless explicitly enabled (fakes always "buy").
+    RETELL_BUY_NUMBERS: bool = False
     POSTMARK_SERVER_TOKEN: SecretStr | None = None
     POSTMARK_INBOUND_SECRET: SecretStr | None = None
     SMTP_URL: str = "smtp://localhost:1025"  # mailpit in dev

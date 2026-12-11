@@ -123,6 +123,9 @@ async def billing(db: AsyncSession, tenant_id: uuid.UUID, tz: str, now: datetime
         "minutes_used": round(int(minutes or 0) / 60, 1),
         "usage": usage,
         "stripe_customer": bool(tenant.stripe_customer_id),
+        "billing_status": tenant.billing_status,
+        "trial_ends_at": tenant.trial_ends_at,
+        "grace_until": tenant.grace_until,
     }
 
 

@@ -3115,6 +3115,336 @@
           }
         }
       }
+    },
+    "/v1/signup": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Signup",
+        "description": "Signed-in Clerk user + an organization that has no company yet -> new company (owner = caller).",
+        "operationId": "signup_v1_signup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignupOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dev/signup": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Dev Signup",
+        "description": "Local/CI signup without Clerk: returns a dev session for the new owner. Never in staging/prod.",
+        "operationId": "dev_signup_v1_dev_signup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignupOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/onboarding": {
+      "get": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Get Onboarding",
+        "operationId": "get_onboarding_v1_onboarding_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/onboarding/steps/{key}": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Complete Step",
+        "operationId": "complete_step_v1_onboarding_steps__key__post",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WizardStepIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/onboarding/provisioning/retry": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Retry Provisioning",
+        "description": "Re-run the provisioner: failed steps retry from where they stopped; waiting steps are re-checked.",
+        "operationId": "retry_provisioning_v1_onboarding_provisioning_retry_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/onboarding/forwarding/{carrier}": {
+      "get": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Forwarding",
+        "operationId": "forwarding_v1_onboarding_forwarding__carrier__get",
+        "parameters": [
+          {
+            "name": "carrier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Carrier"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForwardingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plans": {
+      "get": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Plans",
+        "operationId": "plans_v1_plans_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlanInfo"
+                  },
+                  "type": "array",
+                  "title": "Response Plans V1 Plans Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/billing/checkout": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Checkout",
+        "operationId": "checkout_v1_billing_checkout_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrlOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/billing/portal": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Portal",
+        "operationId": "portal_v1_billing_portal_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrlOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dev/billing/complete-checkout": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Dev Complete Checkout",
+        "description": "Fake billing only: act as Stripe finishing Checkout (completed + trialing subscription).",
+        "operationId": "dev_complete_checkout_v1_dev_billing_complete_checkout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingOut"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3429,6 +3759,35 @@
           "stripe_customer": {
             "type": "boolean",
             "title": "Stripe Customer"
+          },
+          "billing_status": {
+            "type": "string",
+            "title": "Billing Status",
+            "default": "none"
+          },
+          "trial_ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Ends At"
+          },
+          "grace_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grace Until"
           }
         },
         "type": "object",
@@ -4280,6 +4639,24 @@
         "type": "object",
         "title": "CallbackPatch"
       },
+      "CarrierOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "CarrierOut"
+      },
       "CatalogItem": {
         "properties": {
           "job_type": {
@@ -4309,6 +4686,74 @@
           "max_cents"
         ],
         "title": "CatalogItem"
+      },
+      "ChecklistItem": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "blocking": {
+            "type": "boolean",
+            "title": "Blocking"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts",
+            "default": 0
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "label",
+          "blocking",
+          "status"
+        ],
+        "title": "ChecklistItem"
+      },
+      "CheckoutIn": {
+        "properties": {
+          "plan_code": {
+            "type": "string",
+            "title": "Plan Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_code"
+        ],
+        "title": "CheckoutIn"
       },
       "ContactIn": {
         "properties": {
@@ -4901,6 +5346,110 @@
           "answer"
         ],
         "title": "FaqOut"
+      },
+      "ForwardingOut": {
+        "properties": {
+          "carrier": {
+            "type": "string",
+            "title": "Carrier"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "codes",
+              "settings"
+            ],
+            "title": "Kind"
+          },
+          "all": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "All"
+          },
+          "no_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Answer"
+          },
+          "busy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Busy"
+          },
+          "unreachable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unreachable"
+          },
+          "cancel_all": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel All"
+          },
+          "cancel_conditional": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Conditional"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "carrier",
+          "name",
+          "kind"
+        ],
+        "title": "ForwardingOut"
       },
       "HTTPValidationError": {
         "properties": {
@@ -5649,6 +6198,135 @@
         ],
         "title": "NotifyPolicy"
       },
+      "OnboardingOut": {
+        "properties": {
+          "tenant_status": {
+            "type": "string",
+            "title": "Tenant Status"
+          },
+          "billing_status": {
+            "type": "string",
+            "title": "Billing Status"
+          },
+          "trial_ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Ends At"
+          },
+          "completed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Completed"
+          },
+          "wizard_steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Wizard Steps"
+          },
+          "business_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Phone"
+          },
+          "area_codes": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Area Codes"
+          },
+          "carrier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "a2p_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A2P Status"
+          },
+          "forwarding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForwardingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "carriers": {
+            "items": {
+              "$ref": "#/components/schemas/CarrierOut"
+            },
+            "type": "array",
+            "title": "Carriers"
+          },
+          "checklist": {
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItem"
+            },
+            "type": "array",
+            "title": "Checklist"
+          },
+          "live": {
+            "type": "boolean",
+            "title": "Live"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tenant_status",
+          "billing_status",
+          "completed",
+          "wizard_steps",
+          "area_codes",
+          "carriers",
+          "checklist",
+          "live"
+        ],
+        "title": "OnboardingOut"
+      },
       "OncallCurrentOut": {
         "properties": {
           "ring_list": {
@@ -5975,6 +6653,41 @@
         ],
         "title": "Persona"
       },
+      "PlanInfo": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "included_minutes": {
+            "type": "integer",
+            "title": "Included Minutes"
+          },
+          "features": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Features"
+          },
+          "limits": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Limits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "included_minutes",
+          "features",
+          "limits"
+        ],
+        "title": "PlanInfo"
+      },
       "PlanOut": {
         "properties": {
           "code": {
@@ -6264,6 +6977,111 @@
         "additionalProperties": false,
         "type": "object",
         "title": "SettingsPatch"
+      },
+      "SignupIn": {
+        "properties": {
+          "company_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Company Name"
+          },
+          "owner_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Owner Name"
+          },
+          "owner_email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 320
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Email"
+          },
+          "business_phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Phone"
+          },
+          "business_shape": {
+            "type": "string",
+            "enum": [
+              "solo",
+              "team"
+            ],
+            "title": "Business Shape",
+            "default": "team"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "default": "America/Chicago"
+          },
+          "languages": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "en",
+                "es"
+              ]
+            },
+            "type": "array",
+            "title": "Languages",
+            "default": [
+              "en"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "company_name",
+          "owner_name"
+        ],
+        "title": "SignupIn"
+      },
+      "SignupOut": {
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tenant Id"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tenant_id",
+          "user_id"
+        ],
+        "title": "SignupOut"
       },
       "TechJobOut": {
         "properties": {
@@ -7188,6 +8006,19 @@
         ],
         "title": "TurnIn"
       },
+      "UrlOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "UrlOut"
+      },
       "UsageIn": {
         "properties": {
           "conversation_id": {
@@ -7791,6 +8622,18 @@
           "hold_token"
         ],
         "title": "WindowOut"
+      },
+      "WizardStepIn": {
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "title": "WizardStepIn"
       }
     }
   }

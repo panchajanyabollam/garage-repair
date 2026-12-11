@@ -91,6 +91,17 @@ services:
     depends_on:
       redis: { condition: service_healthy }
 
+  provisioner:
+    # Onboarding steps for new companies (agents, number, welcome email, go-live). Stand-in Retell locally.
+    build:
+      context: ./backend
+      dockerfile: ../infra/docker/worker.Dockerfile
+    command: ["provisioner"]
+    environment: *backend-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
   relay:
     # Outbox relay: domain events -> worker queues.
     build:

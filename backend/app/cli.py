@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import sys
 import uuid
 
@@ -75,9 +76,13 @@ async def retell_provision(args: argparse.Namespace) -> None:
     from app.channels.voice.retell.agent_provisioner import provision_tenant
     from app.channels.voice.retell.router import build_voice_deps
 
-    deps = build_voice_deps(get_settings())
+    settings = get_settings()
+    buy = not args.no_number
+    if buy and not (settings.USE_FAKES or settings.RETELL_BUY_NUMBERS):
+        raise SystemExit("buying a real number costs money: set RETELL_BUY_NUMBERS=true or pass --no-number")
+    deps = build_voice_deps(settings)
     res = await provision_tenant(
-        deps, resolve_tenant(args.tenant), area_codes=args.area_code or [], buy_number=not args.no_number
+        deps, resolve_tenant(args.tenant), area_codes=args.area_code or [], buy_number=buy
     )
     print(f"voice agent {res.voice_agent_id} · fallback agent {res.fallback_agent_id}")
     print(f"numbers: {', '.join(res.numbers) or '(none)'} · {', '.join(res.actions) or 'no changes'}")
@@ -120,7 +125,6 @@ async def demo_data(args: argparse.Namespace) -> None:
     """A finished demo call (summary, transcript, recording) and today's booked job, for dashboards and
     the browser tests. Prints the ids as JSON."""
     import io
-    import json
     import wave
     from datetime import UTC, datetime, timedelta
 
@@ -192,6 +196,36 @@ async def demo_data(args: argparse.Namespace) -> None:
     print(json.dumps(ids))
 
 
+async def clerk_check(args: argparse.Namespace) -> None:
+    from app.core.auth.clerk_check import check
+
+    problems = await check(get_settings())
+    for p in problems:
+        print(f"PROBLEM: {p}")
+    if problems:
+        raise SystemExit(1)
+    print("Clerk keys OK")
+
+
+async def billing_sweep(args: argparse.Namespace) -> None:
+    from app.workers.billing import dunning_sweep
+
+    paused = await dunning_sweep()
+    print(json.dumps({"paused": [str(t) for t in paused]}))
+
+
+async def report_usage(args: argparse.Namespace) -> None:
+    from datetime import date
+
+    from app.integrations.billing.stripe_api import build_billing_api
+    from app.workers.billing import report_usage_all
+
+    settings = get_settings()
+    day = date.fromisoformat(args.day) if args.day else None
+    sent = await report_usage_all(build_billing_api(settings), settings, day)
+    print(json.dumps({str(k): v for k, v in sent.items()}))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -213,6 +247,10 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--tenant", default="acme")
     p = sub.add_parser("send-reminders", help="send appointment reminders that are due now")
     p.add_argument("--limit", type=int, default=200)
+    sub.add_parser("clerk-check", help="read-only check of the Clerk keys (signing keys, organizations)")
+    sub.add_parser("billing-sweep", help="pause companies whose payment grace period ran out")
+    p = sub.add_parser("report-usage", help="send a day's call minutes to Stripe (default: yesterday, UTC)")
+    p.add_argument("--day", help="YYYY-MM-DD")
     args = parser.parse_args(argv)
     if args.command == "chat":
         asyncio.run(chat(args))
@@ -226,6 +264,12 @@ def main(argv: list[str] | None = None) -> None:
         asyncio.run(demo_data(args))
     elif args.command == "send-reminders":
         asyncio.run(send_reminders(args))
+    elif args.command == "clerk-check":
+        asyncio.run(clerk_check(args))
+    elif args.command == "billing-sweep":
+        asyncio.run(billing_sweep(args))
+    elif args.command == "report-usage":
+        asyncio.run(report_usage(args))
 
 
 if __name__ == "__main__":

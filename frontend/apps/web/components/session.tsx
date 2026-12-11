@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, ApiError, must, type Schemas } from "@/lib/api";
-import { getStoredToken, setStoredToken } from "@/lib/auth";
+import { clearSession, getStoredToken, getToken } from "@/lib/auth";
+import { clerkEnabled } from "@/lib/clerk";
 import { dict, type T } from "@/lib/i18n";
 
 type Me = Schemas["MeOut"];
@@ -26,7 +27,9 @@ export function Session({ app, children }: { app: "staff" | "tech"; children: Re
   });
   const err = me.error as ApiError | null;
   useEffect(() => {
-    if (!getStoredToken() || (err && (err.status === 401 || err.status === 403))) router.replace("/login");
+    const signedOut = !getStoredToken() && !clerkEnabled;
+    if (signedOut || (err && err.status === 401)) router.replace("/login");
+    else if (err && err.status === 403) router.replace("/signup"); // signed in, no company yet
   }, [err, router]);
   useEffect(() => {
     if (!me.data) return;
@@ -38,28 +41,33 @@ export function Session({ app, children }: { app: "staff" | "tech"; children: Re
 }
 
 /** Server-sent events: any change in the company refetches what's on screen. */
+const LIVE_EVENTS = [
+  "job.updated", "job.completed", "booking.created", "booking.updated", "booking.cancelled",
+  "call.completed", "call.summarized", "call.analyzed", "callback.created", "transfer.failed",
+];
+
 function useLiveUpdates(enabled: boolean) {
   const qc = useQueryClient();
   const [, setLive] = useState(false);
   useEffect(() => {
     if (!enabled) return;
-    const token = getStoredToken();
-    if (!token) return;
-    const es = new EventSource(`/v1/events/stream?access_token=${encodeURIComponent(token)}`);
+    let es: EventSource | null = null;
+    let closed = false;
     const refresh = () => void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "me" });
-    for (const type of [
-      "job.updated", "job.completed", "booking.created", "booking.updated", "booking.cancelled",
-      "call.completed", "call.summarized", "call.analyzed", "callback.created", "transfer.failed",
-    ]) {
-      es.addEventListener(type, refresh);
-    }
-    es.onopen = () => setLive(true);
-    es.onerror = () => setLive(false);
-    return () => es.close();
+    void getToken().then((token) => {
+      if (!token || closed) return;
+      es = new EventSource(`/v1/events/stream?access_token=${encodeURIComponent(token)}`);
+      for (const type of LIVE_EVENTS) es.addEventListener(type, refresh);
+      es.onopen = () => setLive(true);
+      es.onerror = () => setLive(false);
+    });
+    return () => {
+      closed = true;
+      es?.close();
+    };
   }, [enabled, qc]);
 }
 
 export function signOut(router: ReturnType<typeof useRouter>) {
-  setStoredToken(null);
-  router.replace("/login");
+  void clearSession().then(() => router.replace("/login"));
 }

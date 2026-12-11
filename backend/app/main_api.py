@@ -22,6 +22,7 @@ from app.core.api.v1 import crm as crm_api
 from app.core.api.v1 import dashboard as dashboard_api
 from app.core.api.v1 import jobs as jobs_api
 from app.core.api.v1 import me as me_api
+from app.core.api.v1 import onboarding as onboarding_api
 from app.core.api.v1 import people as people_api
 from app.core.api.v1 import settings as settings_api
 from app.core.api.v1 import tech as tech_api
@@ -128,6 +129,7 @@ def create_app(
         me_api,
         dashboard_api,
         tech_api,
+        onboarding_api,
     ):
         app.include_router(module.router)
     return app

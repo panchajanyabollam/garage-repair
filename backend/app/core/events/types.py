@@ -26,6 +26,8 @@ class EventType(StrEnum):
     TENANT_CREATED = "tenant.created"
     TENANT_LIVE = "tenant.live"
     TENANT_CONFIG_CHANGED = "tenant.config_changed"
+    TENANT_BILLING_CHANGED = "tenant.billing_changed"
+    PROVISIONING_REQUESTED = "tenant.provisioning_requested"
     INTEGRATION_UNHEALTHY = "integration.unhealthy"
     USAGE_RECORDED = "usage.recorded"
 
@@ -33,7 +35,8 @@ class EventType(StrEnum):
 # event type -> queues. Workers that don't exist yet still get their queue so nothing is lost; each phase
 # that adds a worker starts consuming. (spec 11 table)
 ROUTES: dict[EventType, tuple[str, ...]] = {
-    EventType.CALL_COMPLETED: ("summarizer", "usage_meter", "recordings", "scorer"),
+    # provisioner: an onboarding tenant's first call completes the "test call" step (ignored once live)
+    EventType.CALL_COMPLETED: ("summarizer", "usage_meter", "recordings", "scorer", "provisioner"),
     EventType.CALL_SUMMARIZED: ("notifier",),
     EventType.CALL_ANALYZED: ("summarizer",),
     EventType.TRANSFER_FAILED: ("notifier",),
@@ -49,6 +52,8 @@ ROUTES: dict[EventType, tuple[str, ...]] = {
     EventType.CONTACT_OPTED_OUT: ("crm_sync",),
     EventType.TENANT_CREATED: ("provisioner",),
     EventType.TENANT_CONFIG_CHANGED: ("provisioner",),
+    EventType.TENANT_BILLING_CHANGED: ("provisioner",),
+    EventType.PROVISIONING_REQUESTED: ("provisioner",),
 }
 
 

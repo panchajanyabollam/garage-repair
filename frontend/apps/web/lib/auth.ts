@@ -1,5 +1,7 @@
-// Session token for API calls. Dev login (local/CI) stores a signed dev token; with Clerk configured the
-// token comes from Clerk's session (wired when Clerk keys exist, see docs/HUMAN_TODO.md).
+// Session token for API calls: Clerk's short-lived session token when Clerk is on and signed in,
+// otherwise the dev-login token (local/CI only) kept in localStorage.
+import { clerkEnabled, clerkGlobal } from "./clerk";
+
 const KEY = "dd_token";
 
 export function getStoredToken(): string | null {
@@ -13,5 +15,13 @@ export function setStoredToken(token: string | null) {
 }
 
 export async function getToken(): Promise<string | null> {
-  return getStoredToken();
+  const stored = getStoredToken();
+  if (stored) return stored;
+  if (clerkEnabled) return (await clerkGlobal()?.session?.getToken()) ?? null;
+  return null;
+}
+
+export async function clearSession() {
+  setStoredToken(null);
+  if (clerkEnabled) await clerkGlobal()?.signOut?.();
 }

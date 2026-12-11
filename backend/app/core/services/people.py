@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, date, datetime, time
 from typing import Any
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.models import BusinessHours, Holiday, OncallOverride, OncallSchedule, Technician, User
@@ -25,6 +25,10 @@ async def get_or_404[T](db: AsyncSession, model: type[T], obj_id: uuid.UUID, lab
 def apply_patch(obj: object, patch: dict[str, Any]) -> None:
     for key, value in patch.items():
         setattr(obj, key, value)
+
+
+async def count_users(db: AsyncSession) -> int:
+    return int(await db.scalar(select(func.count(User.id))) or 0)
 
 
 async def create_user(db: AsyncSession, tenant_id: uuid.UUID, data: dict[str, Any]) -> User:

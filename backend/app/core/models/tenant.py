@@ -45,6 +45,12 @@ class Tenant(IdMixin, TimestampMixin, Base):
     address: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     service_area: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)  # zips, radius_km, polygon
     live_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Billing (Stripe mirror, BUILD_SPEC 12.4): none|trialing|active|past_due|canceled
+    billing_status: Mapped[str] = mapped_column(String(16), default="none", server_default="none")
+    trial_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    grace_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # dunning: then paused
+    # Signup wizard progress (BUILD_SPEC 13): {"completed": [...], "area_codes": [...], "carrier": ...}
+    onboarding: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
 
 
 class TenantSettings(TenantMixin, Base):
@@ -116,3 +122,21 @@ class OncallOverride(IdMixin, TenantMixin, Base):
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     note: Mapped[str | None] = mapped_column(Text)
+
+
+class ProvisioningStep(IdMixin, TenantMixin, Base):
+    """One recorded provisioner step (BUILD_SPEC 13): idempotent, retried, resumable, visible in admin.
+    status: pending|running|done|waiting|failed|skipped. `waiting` = needs something outside our control
+    (a test call, A2P approval, billing) and is re-checked on the next run."""
+
+    __tablename__ = "provisioning_steps"
+    __table_args__ = (UniqueConstraint("tenant_id", "step"),)
+    step: Mapped[str] = mapped_column(String(32))
+    position: Mapped[int] = mapped_column(SmallInteger)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(String(300))
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

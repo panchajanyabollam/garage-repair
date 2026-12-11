@@ -12,6 +12,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.14.0",
     "@doordesk/api-client": "workspace:*",
     "@tanstack/react-query": "^5.108.7",
     "next": "15.5.29",

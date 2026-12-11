@@ -26,6 +26,8 @@ from app.core.services import auth as auth_svc
 from app.settings import Settings
 
 QUERY_TOKEN_PATHS = ("/v1/events/stream",)
+# A signed-in Clerk user whose organization has no company yet may call only these (self-serve signup).
+SIGNUP_PATHS = ("/v1/signup",)
 ROLES = ("owner", "office", "technician")
 
 
@@ -82,6 +84,9 @@ def bearer_resolver(settings: Settings, clerk: ClerkVerifier | None) -> TenantRe
                 session = clerk.verify(token)
             except ClerkError as exc:
                 raise HTTPException(401, str(exc)) from exc
+            if request.url.path in SIGNUP_PATHS:
+                request.state.clerk_session = session  # the signup route checks org + user itself
+                return None
             if not session.org_id:
                 raise HTTPException(403, "choose a company first")
             org_tid = await auth_svc.tenant_for_clerk_org(session.org_id, engine)

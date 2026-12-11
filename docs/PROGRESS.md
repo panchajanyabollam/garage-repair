@@ -1,5 +1,40 @@
 # Progress
 
+## Phase 7: Onboarding, provisioning, billing (2026-12-11)
+
+**Built**
+- Signup: `/signup` wizard. With Clerk keys: Clerk sign-up, create an organization, then the company form
+  (`POST /v1/signup` accepts a signed-in Clerk user whose org has no company yet). Locally/CI: the same form
+  via `/v1/dev/signup`. Creates the company (status `onboarding`), owner user and the step records.
+- Provisioner worker (`app/workers/onboarding.py`, queue `provisioner`, its own compose service): steps
+  account -> voice agents -> phone number -> SMS/A2P -> widget key -> welcome email -> test call -> live, each
+  recorded in `provisioning_steps` (RLS) with status, attempts, note and error. Done steps never re-run;
+  waiting steps are re-checked; a failing step retries up to 3 times, then waits for "Retry" in the wizard.
+  Runs on tenant.created, billing changes, wizard actions and every call.completed while onboarding.
+- Numbers are bought only with a plan in good standing and `RETELL_BUY_NUMBERS=true` (fakes always "buy").
+- Billing (Stripe, `integrations/billing/stripe_api.py` + `FakeStripeAPI`): Checkout (subscription, 14-day
+  trial, base + metered price), Customer Portal, signed webhooks (`/v1/webhooks/stripe`, raw-body HMAC,
+  deduped by event id) -> `billing_status`, plan, trial end. Dunning: payment failed -> 7-day grace ->
+  `paused` (calls still answered, messages taken) via `app.cli billing-sweep`; payment restores the status.
+  Daily minutes -> Stripe meter events (`app.cli report-usage`, one event per tenant per day, deduped).
+- Plan gating: features/limits from `plans`; user limit enforced on `POST /v1/users` (402 `plan_limit`).
+- Call-forwarding codes (AT&T, T-Mobile, Verizon codes; RingCentral, Grasshopper, Google Voice steps) in
+  `core/config/forwarding.yaml`, shown with the tenant's number. Go-live checklist in the wizard.
+- Clerk in the web app: `ClerkProvider`, `<SignIn>`, `<SignUp>`, `<CreateOrganization>`, Clerk middleware,
+  all switched on by the publishable key (`CLERK_PUBLISHABLE_KEY` is mapped to the browser bundle). The API
+  derives the Clerk issuer and JWKS URL from the publishable key. `app.cli clerk-check` (workflow
+  `clerk-check.yml`, push tagged `[clerk-check]`) checks the real keys read-only.
+
+**Acceptance**
+- Backend: signup (Clerk + dev), full path to `live` (checkout webhook, number, forwarding codes, test call),
+  failed step -> recorded error -> retries -> gives up -> manual retry resumes, number purchase switch,
+  webhook signature/dedupe, dunning grace -> paused -> restored, usage metering dedupe, plan limits.
+- Playwright: brand-new company signs up, picks a plan, gets a number from the provisioner worker, sees
+  forwarding codes and the checklist (stack in compose). All 5 browser tests pass locally.
+- **Not yet (staging, phase 8):** "signup to a live answered call in < 30 min" needs the deployed stack, real
+  Stripe test keys/prices and a real Retell number (`RETELL_BUY_NUMBERS=true` in staging). The
+  "Talk to your AI" browser call needs Retell's web SDK in the wizard (next UI pass).
+
 ## Phase 6: Dashboards v1 + auth (2026-12-11)
 
 **Built**

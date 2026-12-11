@@ -77,3 +77,11 @@
 | 2026-12-11 | 6 | SSE polls the tenant's outbox through RLS every 1.5 s instead of Redis pub/sub. | Tenant isolation for free; enough for v1 dashboards. Revisit at scale. |
 | 2026-12-11 | 6 | Recording links: S3 presigned (prod) or an API-signed 5-minute link (`RECORDING_URLS=proxy`, local/CI). Keys live under `tenants/{id}/`. | Spec 17 signed URLs; localstack isn't reachable from the browser. |
 | 2026-12-11 | 6 | `?access_token=` is accepted only on `/v1/events/stream`. | EventSource can't send headers; nowhere else. |
+| 2026-12-11 | 7 | Stripe over plain HTTPS (form-encoded), no SDK; webhook signature checked on the raw body, any `v1` entry may match, extra entries ignored, 5-minute tolerance. | Docs; small surface, easy to fake. |
+| 2026-12-11 | 7 | Webhooks find the tenant by Stripe customer id through a `stripe_lookup` RLS policy (migration 0006); we create the customer before Checkout, so every event has it. | Same narrow-lookup pattern as numbers and Clerk orgs. |
+| 2026-12-11 | 7 | Usage: all call minutes per UTC day as one meter event (`identifier` = tenant + day); included minutes are a free first tier of the metered price in Stripe. | Re-runs are no-ops; pricing stays in Stripe. |
+| 2026-12-11 | 7 | Buying a real Retell number needs `RETELL_BUY_NUMBERS=true` and a plan in good standing (trialing/active). | Numbers cost money; never bought by accident. |
+| 2026-12-11 | 7 | A2P registration doesn't block go-live (calls work; texts wait for approval). Registration is started in Retell's console for now. | Spec: "A2P pending is OK". |
+| 2026-12-11 | 7 | Cross-tenant sweeps (dunning, usage) read tenant ids with the admin engine, then work in each tenant's RLS session. | Same pattern as the reminder sweep. |
+| 2026-12-11 | 7 | Clerk issuer + JWKS URL are derived from the publishable key (`pk_*` = base64 of the Frontend API host). | One secret pair to configure; matches Clerk docs. |
+| 2026-12-11 | 7 | Wizard keeps team, hours, calendar on the existing Settings pages; the wizard covers company, plan, number + forwarding, test call, checklist. | Smaller first version; same data either way. |
