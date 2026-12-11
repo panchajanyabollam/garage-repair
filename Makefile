@@ -82,6 +82,11 @@ chat: ## talk to the agent in the terminal (TENANT=acme|solo, FAKE=1 for the off
 
 tunnel: ## expose the local API for real Retell webhooks + LLM WebSocket (phase 4)
 	@command -v cloudflared >/dev/null || { echo "install cloudflared first"; exit 1; }
+	@echo "When the tunnel prints https://<name>.trycloudflare.com, set in .env and restart the API:"
+	@echo "  RETELL_LLM_WS_URL=wss://<name>.trycloudflare.com/v1/voice/retell/llm"
+	@echo "  RETELL_EVENTS_URL=https://<name>.trycloudflare.com/v1/voice/retell/events"
+	@echo "  RETELL_INBOUND_URL=https://<name>.trycloudflare.com/v1/voice/retell/inbound"
+	@echo "then: uv run python -m app.cli retell-provision --tenant acme --area-code 312  (USE_FAKES=false)"
 	cloudflared tunnel --url $(API_URL)
 
 migrate: ## apply migrations to the running local database

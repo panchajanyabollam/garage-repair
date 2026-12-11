@@ -1,5 +1,53 @@
 # Progress
 
+## Phase 4: Retell voice channel (2026-12-11)
+
+**Built** (`backend/app/channels/voice/retell/`)
+- `protocol.py`: Pydantic models for every Custom LLM WebSocket frame, the `call_inbound` webhook and the
+  lifecycle webhooks (unknown fields and frame types are ignored). `signature.py`: `X-Retell-Signature`
+  HMAC-SHA256 over raw body + timestamp, 5-minute window.
+- `llm_ws.py` (`RetellLLMSession`): config + ping/pong, greeting as response 0, one turn at a time, stale
+  `response_id` chunks dropped, transfer as the last chunk (`transfer_number`), next ring target when Retell
+  hands the caller back, urgent callback + end when none answers, `reminder_required` → "are you still
+  there?", fixed line + `end_call` on any internal error, resume after reconnect (sessions in Redis),
+  per-call turn latency p50/p95 saved on the call.
+- `inbound_webhook.py`: resolves the tenant by dialled number (narrow RLS lookup policy, migration 0003),
+  registers call + conversation once per `call_id`, returns the Custom LLM agent with metadata; paused
+  tenants and tenants without a synced agent get the fallback agent; unknown numbers get the platform
+  voicemail agent (if set).
+- `events_webhook.py`: call_started / call_ended / call_analyzed / transfer_* → calls + transfers rows,
+  `call.completed`, `call.analyzed`, and `transfer.failed` + urgent callback when a transfer never bridged
+  (also when the caller never came back to the agent). Receipts dedupe retries.
+- `agent_provisioner.py`: one multilingual Custom LLM agent per tenant, a Retell-hosted fallback agent
+  (Retell LLM, message-taking prompt), number purchase with area-code fallback, binding (fallback agent as
+  inbound agent + our inbound webhook), re-sync on `tenant.config_changed`, release on offboarding.
+- `reconcile.py`: List Calls over a window → calls we never heard about (API down) are stored with their
+  transcript and flagged `reconciled`, so `call.completed` drives the owner summary.
+- `router.py`: `/v1/voice/retell/inbound`, `/v1/voice/retell/events`, `WS /v1/voice/retell/llm/{call_id}`,
+  `POST /v1/voice/web-call` (backend for "Talk to your AI").
+- Retell REST adapter `integrations/telephony/retell_api.py` + `integrations/fakes/retell.py`
+  (`FakeRetellAPI`, `FakeRetellCall` WebSocket driver). Workers `provisioner` and `reconciler`;
+  CLI `retell-provision`, `retell-reconcile`; `make tunnel` prints the URLs to set.
+- Tenant setting `voice` (voice id, responsiveness, interruption sensitivity, backchannel, silence and
+  duration limits, reminders). `tenant.created` / `tenant.config_changed` events now emitted.
+
+**Acceptance**
+- FakeRetell tests (`tests/conversations/test_voice_retell.py`, 18): greeting, booking, Spanish, emergency
+  transfer, transfer failure (next target, then urgent callback, no duplicate on the end webhook), dropped
+  transfer still alerts, end_call, stale response_id dropping (before and mid-stream), reconnect without
+  re-greeting, unregistered call refused, reminder, inbound dedupe + signature, paused tenant → fallback
+  agent, events idempotency, web call, provisioning + area-code fallback, reconciliation. Passing locally.
+- Turn latency p50 recorded per call (`calls.latency_p50_ms`, `latency_p95_ms`); the suite prints the p50
+  (fake LLM, in-process core: ~6 ms; the real number comes from staging).
+- Manual (needs Retell keys, see HUMAN_TODO): web call to the demo tenant books a job; real phone call to a
+  staging number books a job; a safety call transfers to a test cell.
+
+**Known gaps**
+- Reconciliation and provisioning run from workers/CLI; the 15-minute schedule arrives with phase 8.
+- Warm transfer with whisper is not used: Custom LLM responses only carry `transfer_number` (cold);
+  the summary-to-tech SMS comes with the phase 5 notifier.
+- `scripts/make_test_call.py` (outbound test call) waits for Create Phone Call in phase 11 (outbound).
+
 ## Phase 3: Agent brain, text (2026-12-11)
 
 **Built** (`backend/app/agent/`)

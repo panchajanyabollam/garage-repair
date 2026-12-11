@@ -10,6 +10,9 @@ import sys
 from app.observability.logging import configure_logging
 from app.observability.sentry import init_sentry
 from app.settings import QueueBackend, get_settings
+
+# Importing registers each module's @handler queues.
+from app.workers import voice as _voice  # noqa: F401
 from app.workers.queue import MemoryQueue, Queue, RedisStreamsQueue
 from app.workers.runtime import run_worker
 

@@ -2668,6 +2668,31 @@
           }
         }
       }
+    },
+    "/v1/voice/web-call": {
+      "post": {
+        "tags": [
+          "voice",
+          "voice"
+        ],
+        "summary": "Web Call",
+        "description": "Start a browser call with the tenant's voice agent (\"Talk to your AI\", BUILD_SPEC 9.7).",
+        "operationId": "web_call_v1_voice_web_call_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Web Call V1 Voice Web Call Post"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5761,6 +5786,18 @@
             ],
             "title": "Agent Name"
           },
+          "voice": {
+            "$ref": "#/components/schemas/VoiceSettings",
+            "default": {
+              "responsiveness": 1.0,
+              "interruption_sensitivity": 0.8,
+              "enable_backchannel": true,
+              "end_call_after_silence_ms": 30000,
+              "max_call_duration_ms": 1200000,
+              "reminder_trigger_ms": 8000,
+              "reminder_max_count": 2
+            }
+          },
           "scheduling": {
             "$ref": "#/components/schemas/SchedulingSettings"
           },
@@ -6540,6 +6577,91 @@
         ],
         "title": "ViewPolicy",
         "description": "Which dashboard views the shape uses (combined mobile view for solo, separate office/tech for team)."
+      },
+      "VoiceSettings": {
+        "properties": {
+          "voice_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Id"
+          },
+          "responsiveness": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Responsiveness",
+            "default": 1.0
+          },
+          "interruption_sensitivity": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Interruption Sensitivity",
+            "default": 0.8
+          },
+          "enable_backchannel": {
+            "type": "boolean",
+            "title": "Enable Backchannel",
+            "default": true
+          },
+          "ambient_sound": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "coffee-shop",
+                  "convention-hall",
+                  "summer-outdoor",
+                  "mountain-outdoor",
+                  "static-noise",
+                  "call-center"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ambient Sound"
+          },
+          "end_call_after_silence_ms": {
+            "type": "integer",
+            "maximum": 600000.0,
+            "minimum": 10000.0,
+            "title": "End Call After Silence Ms",
+            "default": 30000
+          },
+          "max_call_duration_ms": {
+            "type": "integer",
+            "maximum": 7200000.0,
+            "minimum": 60000.0,
+            "title": "Max Call Duration Ms",
+            "default": 1200000
+          },
+          "reminder_trigger_ms": {
+            "type": "integer",
+            "maximum": 60000.0,
+            "minimum": 1000.0,
+            "title": "Reminder Trigger Ms",
+            "default": 8000
+          },
+          "reminder_max_count": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Reminder Max Count",
+            "default": 2
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "VoiceSettings",
+        "description": "Retell agent tuning (BUILD_SPEC 9.1). `voice_id` None = platform default for the main language."
       },
       "WindowOut": {
         "properties": {

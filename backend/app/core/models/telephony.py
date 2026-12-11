@@ -28,8 +28,9 @@ class PhoneNumber(IdMixin, TenantMixin, Base):
 
 class RetellAgent(IdMixin, TenantMixin, Base):
     __tablename__ = "retell_agents"
-    language: Mapped[str] = mapped_column(String(8))  # en|es|multi
+    language: Mapped[str] = mapped_column(String(8))  # en|es|multi|fallback
     retell_agent_id: Mapped[str | None] = mapped_column(String(64))
+    retell_llm_id: Mapped[str | None] = mapped_column(String(64))  # fallback agent's Retell-hosted LLM
     voice_id: Mapped[str | None] = mapped_column(String(64))
     config_version: Mapped[str | None] = mapped_column(String(64))
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

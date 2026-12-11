@@ -83,10 +83,35 @@ class SchedulingSettings(_Strict):
     hold_ttl_s: int = Field(ge=30, le=1800)
 
 
+class VoiceSettings(_Strict):
+    """Retell agent tuning (BUILD_SPEC 9.1). `voice_id` None = platform default for the main language."""
+
+    voice_id: str | None = None
+    responsiveness: float = Field(default=1.0, ge=0, le=1)
+    interruption_sensitivity: float = Field(default=0.8, ge=0, le=1)
+    enable_backchannel: bool = True
+    ambient_sound: (
+        Literal[
+            "coffee-shop",
+            "convention-hall",
+            "summer-outdoor",
+            "mountain-outdoor",
+            "static-noise",
+            "call-center",
+        ]
+        | None
+    ) = None
+    end_call_after_silence_ms: int = Field(default=30_000, ge=10_000, le=600_000)
+    max_call_duration_ms: int = Field(default=1_200_000, ge=60_000, le=7_200_000)
+    reminder_trigger_ms: int = Field(default=8_000, ge=1_000, le=60_000)
+    reminder_max_count: int = Field(default=2, ge=0, le=5)
+
+
 class TenantSettingsModel(_Strict):
     """Tenant runtime settings (non-policy). `pack_overrides` may replace tenant-facing pack text."""
 
     agent_name: str | None = None  # defaults to the pack persona name
+    voice: VoiceSettings = VoiceSettings()
     scheduling: SchedulingSettings
     job_values_cents: dict[str, int] = {}  # per job type, overrides pack typical_value_cents
     pack_overrides: dict[str, object] = {}

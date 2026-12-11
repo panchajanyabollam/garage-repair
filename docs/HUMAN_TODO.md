@@ -3,7 +3,11 @@
 From BUILD_SPEC section 21. Tick them off as they are done. The build continues against fakes meanwhile.
 
 ## Accounts and keys
-- [ ] Retell accounts + API keys (staging and prod), billing for numbers and the SMS add-on (needed from phase 4)
+- [ ] Retell accounts + API keys (staging and prod), billing for numbers and the SMS add-on (needed from phase 4).
+      The key must have the webhook badge (it signs webhooks). Add as `RETELL_API_KEY` (never in chat).
+- [ ] Pick Retell voices: a multilingual (EN+ES) default voice id → `RETELL_DEFAULT_VOICE_EN` / `_ES`
+- [ ] Phase 4 manual checks once the key exists: `make tunnel`, `python -m app.cli retell-provision --tenant acme`,
+      web call books a job, staging number books a job, safety call transfers to a test cell
 - [ ] A2P 10DLC business profile / brand / campaign in Retell (customer SMS)
 - [ ] Staff alert SMS: decide the provider (open decision); if AWS, an AWS toll-free number + verification
 - [ ] Anthropic API key and OpenAI API key: add as GitHub repo secrets `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` so `nightly-evals.yml` measures the real-model pass rate (phase 3 acceptance: >= 90%, 100% safety); also put them in your local `.env` with `LLM_PROVIDER=anthropic` to try `make chat` with Claude

@@ -760,6 +760,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/voice/web-call": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Web Call
+         * @description Start a browser call with the tenant's voice agent ("Talk to your AI", BUILD_SPEC 9.7).
+         */
+        post: operations["web_call_v1_voice_web_call_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1822,6 +1842,18 @@ export interface components {
         TenantSettingsModel: {
             /** Agent Name */
             agent_name?: string | null;
+            /**
+             * @default {
+             *       "responsiveness": 1,
+             *       "interruption_sensitivity": 0.8,
+             *       "enable_backchannel": true,
+             *       "end_call_after_silence_ms": 30000,
+             *       "max_call_duration_ms": 1200000,
+             *       "reminder_trigger_ms": 8000,
+             *       "reminder_max_count": 2
+             *     }
+             */
+            voice: components["schemas"]["VoiceSettings"];
             scheduling: components["schemas"]["SchedulingSettings"];
             /**
              * Job Values Cents
@@ -2130,6 +2162,51 @@ export interface components {
              * @enum {string}
              */
             layout: "combined_mobile" | "office_and_tech";
+        };
+        /**
+         * VoiceSettings
+         * @description Retell agent tuning (BUILD_SPEC 9.1). `voice_id` None = platform default for the main language.
+         */
+        VoiceSettings: {
+            /** Voice Id */
+            voice_id?: string | null;
+            /**
+             * Responsiveness
+             * @default 1
+             */
+            responsiveness: number;
+            /**
+             * Interruption Sensitivity
+             * @default 0.8
+             */
+            interruption_sensitivity: number;
+            /**
+             * Enable Backchannel
+             * @default true
+             */
+            enable_backchannel: boolean;
+            /** Ambient Sound */
+            ambient_sound?: ("coffee-shop" | "convention-hall" | "summer-outdoor" | "mountain-outdoor" | "static-noise" | "call-center") | null;
+            /**
+             * End Call After Silence Ms
+             * @default 30000
+             */
+            end_call_after_silence_ms: number;
+            /**
+             * Max Call Duration Ms
+             * @default 1200000
+             */
+            max_call_duration_ms: number;
+            /**
+             * Reminder Trigger Ms
+             * @default 8000
+             */
+            reminder_trigger_ms: number;
+            /**
+             * Reminder Max Count
+             * @default 2
+             */
+            reminder_max_count: number;
         };
         /** WindowOut */
         WindowOut: {
@@ -3977,6 +4054,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    web_call_v1_voice_web_call_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

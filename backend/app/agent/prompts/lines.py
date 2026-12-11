@@ -40,6 +40,18 @@ LINES: dict[str, dict[str, str]] = {
         "en": "Let me have someone from the office call you back to finish this.",
         "es": "Haré que alguien de la oficina le llame para terminar esto.",
     },
+    "still_there": {
+        "en": "Are you still there?",
+        "es": "¿Sigue ahí?",
+    },
+    "transfer_next": {
+        "en": "They didn't pick up. Let me try another technician for you now.",
+        "es": "No contestaron. Déjeme intentar con otro técnico ahora mismo.",
+    },
+    "voice_fault": {
+        "en": "I'm sorry, I'm having technical trouble. Someone from the office will call you right back at this number.",
+        "es": "Lo siento, tengo problemas técnicos. Alguien de la oficina le devolverá la llamada a este número enseguida.",
+    },
     "after_end": {
         "en": "Thanks for calling. Goodbye!",
         "es": "Gracias por llamar. ¡Hasta luego!",

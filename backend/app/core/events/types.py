@@ -23,6 +23,7 @@ class EventType(StrEnum):
     CONTACT_OPTED_OUT = "contact.opted_out"
     TENANT_CREATED = "tenant.created"
     TENANT_LIVE = "tenant.live"
+    TENANT_CONFIG_CHANGED = "tenant.config_changed"
     INTEGRATION_UNHEALTHY = "integration.unhealthy"
     USAGE_RECORDED = "usage.recorded"
 
@@ -44,6 +45,7 @@ ROUTES: dict[EventType, tuple[str, ...]] = {
     EventType.JOB_COMPLETED: ("review_engine", "crm_sync"),
     EventType.CONTACT_OPTED_OUT: ("crm_sync",),
     EventType.TENANT_CREATED: ("provisioner",),
+    EventType.TENANT_CONFIG_CHANGED: ("provisioner",),
 }
 
 

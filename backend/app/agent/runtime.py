@@ -61,6 +61,30 @@ class MemorySessionStore:
         self.sessions[session.conversation_id] = session
 
 
+class RedisSessionStore:
+    """Sessions in Redis so a reconnecting Retell WebSocket can land on any API instance (BUILD_SPEC 9.5)."""
+
+    def __init__(self, url: str, ttl_s: int = 6 * 3600) -> None:
+        from redis.asyncio import Redis
+
+        self._redis = Redis.from_url(url)
+        self._ttl = ttl_s
+
+    @staticmethod
+    def _key(conversation_id: str) -> str:
+        return f"agent:session:{conversation_id}"
+
+    async def load(self, conversation_id: str) -> Session | None:
+        raw = await self._redis.get(self._key(conversation_id))
+        return Session.model_validate_json(raw) if raw else None
+
+    async def save(self, session: Session) -> None:
+        await self._redis.set(self._key(session.conversation_id), session.model_dump_json(), ex=self._ttl)
+
+    async def aclose(self) -> None:
+        await self._redis.aclose()
+
+
 class AgentRuntime:
     def __init__(
         self,
@@ -86,18 +110,26 @@ class AgentRuntime:
             await core.aclose()
 
     async def start(
-        self, tenant_id: uuid.UUID, channel: str, caller_phone: str | None
+        self,
+        tenant_id: uuid.UUID,
+        channel: str,
+        caller_phone: str | None,
+        conversation_id: str | None = None,
     ) -> tuple[Session, str]:
-        """Open a conversation. Returns the session and the greeting to say first ("" for leads)."""
+        """Open a conversation. Returns the session and the greeting to say first ("" for leads).
+
+        `conversation_id`: the channel already opened it (voice: the inbound webhook did, per call)."""
         core = self._core(str(tenant_id))
         ctx = await core.context()
-        conv = await core.start_conversation(channel, caller_phone, ctx["config_version"])
+        if conversation_id is None:
+            conv = await core.start_conversation(channel, caller_phone, ctx["config_version"])
+            conversation_id = conv["conversation_id"]
         known = await core.post("/lookup_contact", {"phone": caller_phone}) if caller_phone else None
         lang = ctx["languages"][0]
         if known and known.get("found") and known.get("language") in ctx["languages"]:
             lang = known["language"]
         s = Session(
-            conversation_id=conv["conversation_id"],
+            conversation_id=conversation_id,
             tenant_id=str(tenant_id),
             channel=channel,
             caller_phone=caller_phone,

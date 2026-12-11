@@ -3,6 +3,8 @@
     python -m app.cli chat --tenant acme              # talk to the agent in the terminal
     python -m app.cli chat --tenant solo --channel sms --phone +15550001111
     python -m app.cli chat --tenant acme --fake       # offline scripted model, no API key
+    python -m app.cli retell-provision --tenant acme --area-code 312 [--area-code 773]
+    python -m app.cli retell-reconcile --minutes 120  # store calls Retell took while we were down
 
 The agent reaches the core API at CORE_API_URL (start it with `make up`). Model and keys come from
 settings (.env): LLM_PROVIDER=anthropic + ANTHROPIC_API_KEY for the real model.
@@ -69,6 +71,31 @@ async def chat(args: argparse.Namespace) -> None:
         await runtime.aclose()
 
 
+async def retell_provision(args: argparse.Namespace) -> None:
+    from app.channels.voice.retell.agent_provisioner import provision_tenant
+    from app.channels.voice.retell.router import build_voice_deps
+
+    deps = build_voice_deps(get_settings())
+    res = await provision_tenant(
+        deps, resolve_tenant(args.tenant), area_codes=args.area_code or [], buy_number=not args.no_number
+    )
+    print(f"voice agent {res.voice_agent_id} · fallback agent {res.fallback_agent_id}")
+    print(f"numbers: {', '.join(res.numbers) or '(none)'} · {', '.join(res.actions) or 'no changes'}")
+
+
+async def retell_reconcile(args: argparse.Namespace) -> None:
+    import time
+
+    from app.channels.voice.retell.reconcile import reconcile
+    from app.channels.voice.retell.router import build_voice_deps
+
+    now_ms = int(time.time() * 1000)
+    res = await reconcile(build_voice_deps(get_settings()), now_ms - args.minutes * 60_000, now_ms)
+    print(
+        f"seen {res.seen} calls · reconciled {len(res.reconciled)} · unknown number {len(res.unknown_number)}"
+    )
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -77,9 +104,19 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--channel", default="chat", choices=["voice", "chat", "sms", "lead"])
     p.add_argument("--phone", default="+15550001234", help="caller id")
     p.add_argument("--fake", action="store_true", help="use the offline scripted model")
+    p = sub.add_parser("retell-provision", help="create/update a tenant's Retell agents and number")
+    p.add_argument("--tenant", default="acme")
+    p.add_argument("--area-code", type=int, action="append", help="preferred area codes, in order")
+    p.add_argument("--no-number", action="store_true", help="agents only, don't buy a number")
+    p = sub.add_parser("retell-reconcile", help="store Retell calls we have no record of")
+    p.add_argument("--minutes", type=int, default=120)
     args = parser.parse_args(argv)
     if args.command == "chat":
         asyncio.run(chat(args))
+    elif args.command == "retell-provision":
+        asyncio.run(retell_provision(args))
+    elif args.command == "retell-reconcile":
+        asyncio.run(retell_reconcile(args))
 
 
 if __name__ == "__main__":

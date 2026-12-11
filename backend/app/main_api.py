@@ -15,6 +15,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 from app import __version__
+from app.channels.voice.retell import router as retell_router
 from app.core.api.errors import install_error_handlers
 from app.core.api.v1 import agent as agent_api
 from app.core.api.v1 import crm as crm_api
@@ -112,6 +113,6 @@ def create_app(
         return JSONResponse(body, status_code=200 if ok else 503)
 
     install_error_handlers(app)
-    for module in (tenants_api, settings_api, people_api, crm_api, jobs_api, agent_api):
+    for module in (tenants_api, settings_api, people_api, crm_api, jobs_api, agent_api, retell_router):
         app.include_router(module.router)
     return app

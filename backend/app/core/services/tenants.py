@@ -15,6 +15,8 @@ from app.core.config.effective import (
     build_effective_config,
     deep_merge,
 )
+from app.core.events.outbox import emit
+from app.core.events.types import EventType
 from app.core.models import Tenant, TenantSettings, TenantSettingsHistory
 from app.core.services.packs import get_pack_definition
 
@@ -110,6 +112,7 @@ async def create_tenant(
         )
     )
     await session.flush()
+    await emit(session, tenant_id, EventType.TENANT_CREATED, {"tenant_id": str(tenant_id)})
     return tenant, config
 
 
@@ -149,6 +152,13 @@ async def update_tenant_settings(
         )
     )
     await session.flush()
+    # Retell agents carry voice + language settings: the provisioner re-syncs them (BUILD_SPEC 9.1).
+    await emit(
+        session,
+        tenant_id,
+        EventType.TENANT_CONFIG_CHANGED,
+        {"tenant_id": str(tenant_id), "config_version": config.config_version},
+    )
     if cache is not None:
         await cache.delete(tenant_id)
     return config
