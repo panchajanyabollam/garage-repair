@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
 from app.core.api.deps import Db, Limit, TenantId, idempotent, list_page
+from app.core.auth.principal import Owner, Staff
 from app.core.models import OncallSchedule, Technician, User
 from app.core.schemas.common import (
     OncallCurrentOut,
@@ -26,7 +27,7 @@ from app.core.schemas.common import (
 )
 from app.core.services import people
 
-router = APIRouter(prefix="/v1", tags=["people"])
+router = APIRouter(prefix="/v1", tags=["people"], dependencies=[Staff])
 
 
 @router.get("/users", response_model=Page[UserOut])
@@ -34,7 +35,7 @@ async def list_users(db: Db, limit: Limit = 50, cursor: UUID | None = None) -> d
     return await list_page(db, select(User), User, limit, cursor)
 
 
-@router.post("/users", response_model=UserOut, status_code=201)
+@router.post("/users", response_model=UserOut, status_code=201, dependencies=[Owner])
 async def create_user(request: Request, body: UserIn, tenant_id: TenantId, db: Db) -> JSONResponse:
     async def run() -> Any:
         return UserOut.model_validate(await people.create_user(db, tenant_id, body.model_dump()))
@@ -47,7 +48,7 @@ async def get_user(user_id: UUID, db: Db) -> User:
     return await people.get_or_404(db, User, user_id, "user")
 
 
-@router.patch("/users/{user_id}", response_model=UserOut)
+@router.patch("/users/{user_id}", response_model=UserOut, dependencies=[Owner])
 async def patch_user(
     request: Request, user_id: UUID, body: UserPatch, tenant_id: TenantId, db: Db
 ) -> JSONResponse:

@@ -15,7 +15,7 @@ from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.db.session import admin_session, tenant_session
 from app.core.models import BusinessHours, OncallSchedule, Plan, Technician, Tenant, User
@@ -98,6 +98,18 @@ DEMO_TENANTS: list[dict[str, Any]] = [
         "users": [
             {"name": "Alice Acme", "email": "owner@acme.example", "phone": "+15550100009", "role": "owner"},
             {"name": "Olivia Office", "email": "office@acme.example", "role": "office"},
+            {
+                "name": "Dave Miller",
+                "email": "dave@acme.example",
+                "phone": "+15550100001",
+                "role": "technician",
+            },
+            {
+                "name": "Rosa Garcia",
+                "email": "rosa@acme.example",
+                "phone": "+15550100002",
+                "role": "technician",
+            },
         ],
         "techs": [
             {
@@ -105,12 +117,14 @@ DEMO_TENANTS: list[dict[str, Any]] = [
                 "phone": "+15550100001",
                 "skills": ["springs", "cables_tracks", "openers"],
                 "on_call": True,
+                "user_email": "dave@acme.example",
             },
             {
                 "name": "Rosa Garcia",
                 "phone": "+15550100002",
                 "skills": ["openers", "sales"],
                 "on_call": False,
+                "user_email": "rosa@acme.example",
             },
         ],
     },
@@ -135,6 +149,7 @@ DEMO_TENANTS: list[dict[str, Any]] = [
                 "phone": "+15550200001",
                 "skills": ["springs", "cables_tracks", "openers"],
                 "on_call": True,
+                "user_email": "sam@solosams.example",
             }
         ],
     },
@@ -187,13 +202,15 @@ async def seed_tenant(
                         tenant_id=tenant_id, weekday=weekday, open_time=_t(open_), close_time=_t(close)
                     )
                 )
-            for u in spec["users"]:
-                db.add(User(tenant_id=tenant_id, **u))
+            users = {u["email"]: User(tenant_id=tenant_id, **u) for u in spec["users"]}
+            db.add_all(users.values())
+            await db.flush()
             now = datetime.now(UTC)
             for tech in spec["techs"]:
-                on_call = tech.pop("on_call")
-                t = Technician(tenant_id=tenant_id, **tech)
-                tech["on_call"] = on_call
+                fields = {k: v for k, v in tech.items() if k not in ("on_call", "user_email")}
+                linked = users.get(tech.get("user_email", ""))
+                t = Technician(tenant_id=tenant_id, user_id=linked.id if linked else None, **fields)
+                on_call = tech["on_call"]
                 db.add(t)
                 await db.flush()
                 if on_call:
@@ -206,8 +223,28 @@ async def seed_tenant(
                             priority=1,
                         )
                     )
+        else:
+            await _backfill_people(db, tenant_id, spec)
         config = await get_effective_config(db, tenant_id)
     return tenant_id, config.config_version
+
+
+async def _backfill_people(db: AsyncSession, tenant_id: uuid.UUID, spec: dict[str, Any]) -> None:
+    """Demo tenants seeded before technician logins existed get the new users and tech links."""
+    have = {u.email: u for u in (await db.scalars(select(User))).all()}
+    for u in spec["users"]:
+        if u["email"] not in have:
+            user = User(tenant_id=tenant_id, **u)
+            db.add(user)
+            have[u["email"]] = user
+    await db.flush()
+    techs = {t.name: t for t in (await db.scalars(select(Technician))).all()}
+    for tech in spec["techs"]:
+        t = techs.get(tech["name"])
+        linked = have.get(tech.get("user_email", ""))
+        if t is not None and linked is not None and t.user_id is None:
+            t.user_id = linked.id
+    await db.flush()
 
 
 async def seed_all(

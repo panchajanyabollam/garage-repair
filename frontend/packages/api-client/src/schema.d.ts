@@ -780,6 +780,218 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me_v1_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/logins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dev Logins
+         * @description Demo users to sign in as. Only when dev login is on (never staging/production).
+         */
+        get: operations["dev_logins_v1_dev_logins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dev Login */
+        post: operations["dev_login_v1_dev_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home */
+        get: operations["home_v1_home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/calls/{call_id}/recording": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recording Link */
+        get: operations["recording_link_v1_calls__call_id__recording_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Billing */
+        get: operations["billing_v1_billing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Events
+         * @description Server-sent events: one `event: <type>` per new outbox event for this tenant (RLS-scoped poll every
+         *     1.5 s), plus a heartbeat comment every 15 s. The browser refetches what changed.
+         */
+        get: operations["events_v1_events_stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tech/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Jobs */
+        get: operations["my_jobs_v1_tech_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tech/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Job */
+        get: operations["my_job_v1_tech_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tech/jobs/{job_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Status */
+        post: operations["set_status_v1_tech_jobs__job_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tech/oncall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Oncall */
+        get: operations["my_oncall_v1_tech_oncall_get"];
+        put?: never;
+        /** Set Oncall */
+        post: operations["set_oncall_v1_tech_oncall_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tech/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Transfers */
+        get: operations["my_transfers_v1_tech_transfers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -885,6 +1097,25 @@ export interface components {
              * @default en
              */
             language: string;
+        };
+        /** BillingOut */
+        BillingOut: {
+            plan: components["schemas"]["PlanOut"] | null;
+            /** Status */
+            status: string;
+            /**
+             * Period Start
+             * Format: date-time
+             */
+            period_start: string;
+            /** Minutes Used */
+            minutes_used: number;
+            /** Usage */
+            usage: {
+                [key: string]: components["schemas"]["UsageLine"];
+            };
+            /** Stripe Customer */
+            stripe_customer: boolean;
         };
         /** BookingIn */
         BookingIn: {
@@ -1026,6 +1257,12 @@ export interface components {
             conversation_id: string | null;
             /** Contact Id */
             contact_id: string | null;
+            /** Sentiment */
+            sentiment?: string | null;
+            /** Cost Cents */
+            cost_cents?: number | null;
+            /** Has Recording */
+            readonly has_recording: boolean;
         };
         /** CallPatch */
         CallPatch: {
@@ -1237,6 +1474,43 @@ export interface components {
             /** Config Version */
             config_version?: string | null;
         };
+        /** DevLogin */
+        DevLogin: {
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Tenant Name */
+            tenant_name: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Name */
+            name: string;
+            /** Role */
+            role: string;
+        };
+        /** DevSessionIn */
+        DevSessionIn: {
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** DevSessionOut */
+        DevSessionOut: {
+            /** Token */
+            token: string;
+        };
         /** EffectiveConfig */
         EffectiveConfig: {
             /**
@@ -1318,6 +1592,23 @@ export interface components {
             date: string;
             /** Label */
             label: string;
+        };
+        /** HomeOut */
+        HomeOut: {
+            /** Calls Today */
+            calls_today: number;
+            /** Emergencies Today */
+            emergencies_today: number;
+            /** Bookings Today */
+            bookings_today: number;
+            /** Visits Today */
+            visits_today: number;
+            /** Open Callbacks */
+            open_callbacks: number;
+            /** Revenue Recovered Cents Month */
+            revenue_recovered_cents_month: number;
+            /** Recent Calls */
+            recent_calls: components["schemas"]["CallOut"][];
         };
         /** HoursItem */
         HoursItem: {
@@ -1526,6 +1817,28 @@ export interface components {
             /** Phone */
             phone: string;
         };
+        /** MeOut */
+        MeOut: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "office" | "technician";
+            /** Locale */
+            locale: string;
+            tenant: components["schemas"]["TenantBrief"];
+            /** Technician Id */
+            technician_id: string | null;
+        };
         /** NotifyPolicy */
         NotifyPolicy: {
             /** Call Summary */
@@ -1656,6 +1969,15 @@ export interface components {
             /** Tone */
             tone: string;
         };
+        /** PlanOut */
+        PlanOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Included Minutes */
+            included_minutes: number;
+        };
         /** Policies */
         Policies: {
             transfer_policy: components["schemas"]["TransferPolicy"];
@@ -1674,6 +1996,16 @@ export interface components {
             min_cents: number;
             /** Max Cents */
             max_cents: number;
+        };
+        /** RecordingLink */
+        RecordingLink: {
+            /** Url */
+            url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
         };
         /** RecordingPolicy */
         RecordingPolicy: {
@@ -1759,6 +2091,102 @@ export interface components {
             /** Business Shape */
             business_shape?: ("solo" | "team") | null;
         };
+        /** TechJobOut */
+        TechJobOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Contact Id */
+            contact_id: string | null;
+            /** Job Type */
+            job_type: string;
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Urgency */
+            urgency: string;
+            /** Status */
+            status: string;
+            /** Address */
+            address: {
+                [key: string]: unknown;
+            } | null;
+            /** Window Start */
+            window_start: string | null;
+            /** Window End */
+            window_end: string | null;
+            /** Technician Id */
+            technician_id: string | null;
+            /** Source */
+            source: string;
+            /** Needs Confirmation */
+            needs_confirmation: boolean;
+            /** Estimated Value Cents */
+            estimated_value_cents: number | null;
+            /** Invoiced Value Cents */
+            invoiced_value_cents: number | null;
+            /** Notes */
+            notes: string | null;
+            /** Completed At */
+            completed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Customer Name */
+            customer_name?: string | null;
+            /** Customer Phone */
+            customer_phone?: string | null;
+            /** Maps Url */
+            maps_url?: string | null;
+            /** Job Type Label */
+            job_type_label?: string | null;
+        };
+        /** TechOncallIn */
+        TechOncallIn: {
+            /** On */
+            on: boolean;
+        };
+        /** TechOncallOut */
+        TechOncallOut: {
+            /** On Call */
+            on_call: boolean;
+        };
+        /** TechStatusIn */
+        TechStatusIn: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "dispatched" | "in_progress" | "completed";
+            /** Invoiced Value Cents */
+            invoiced_value_cents?: number | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** TechTransferOut */
+        TechTransferOut: {
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Status */
+            status: string;
+            /** Caller */
+            caller: string | null;
+            /** Summary */
+            summary: string | null;
+        };
         /** TechnicianIn */
         TechnicianIn: {
             /** Name */
@@ -1810,6 +2238,20 @@ export interface components {
             active?: boolean | null;
             /** Color */
             color?: string | null;
+        };
+        /** TenantBrief */
+        TenantBrief: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Timezone */
+            timezone: string;
+            /** Business Shape */
+            business_shape: string;
         };
         /** TenantOut */
         TenantOut: {
@@ -2009,6 +2451,13 @@ export interface components {
             meta?: {
                 [key: string]: unknown;
             };
+        };
+        /** UsageLine */
+        UsageLine: {
+            /** Cost Cents */
+            cost_cents: number;
+            /** Quantity */
+            quantity: number;
         };
         /** UserIn */
         UserIn: {
@@ -4076,6 +4525,341 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    me_v1_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    dev_logins_v1_dev_logins_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevLogin"][];
+                };
+            };
+        };
+    };
+    dev_login_v1_dev_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DevSessionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevSessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    home_v1_home_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOut"];
+                };
+            };
+        };
+    };
+    recording_link_v1_calls__call_id__recording_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingLink"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    billing_v1_billing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingOut"];
+                };
+            };
+        };
+    };
+    events_v1_events_stream_get: {
+        parameters: {
+            query?: {
+                max_s?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_jobs_v1_tech_jobs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechJobOut"][];
+                };
+            };
+        };
+    };
+    my_job_v1_tech_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_status_v1_tech_jobs__job_id__status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TechStatusIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_oncall_v1_tech_oncall_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechOncallOut"];
+                };
+            };
+        };
+    };
+    set_oncall_v1_tech_oncall_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TechOncallIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechOncallOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_transfers_v1_tech_transfers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechTransferOut"][];
                 };
             };
         };

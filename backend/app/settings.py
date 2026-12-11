@@ -106,6 +106,18 @@ class Settings(BaseSettings):
     CLERK_SECRET_KEY: SecretStr | None = None
     CLERK_PUBLISHABLE_KEY: str | None = None
     CLERK_WEBHOOK_SECRET: SecretStr | None = None
+    # Session JWT verification (Clerk docs, manual JWT verification): JWKS = Frontend API URL +
+    # /.well-known/jwks.json; or a PEM public key for networkless checks. ISSUER = the Frontend API URL.
+    CLERK_ISSUER: str | None = None
+    CLERK_JWKS_URL: str | None = None
+    CLERK_JWT_KEY: str | None = None
+    CLERK_AUTHORIZED_PARTIES: list[str] = []  # allowed `azp` origins, e.g. https://app.doordesk.com
+    # Dev login (pick a demo user, no Clerk). Ignored in staging/production.
+    AUTH_DEV_LOGIN: bool = True
+    # Recording links for the dashboard: "s3" = S3 presigned URL; "proxy" = short-lived signed API URL
+    # (local/dev, where the browser can't reach the S3 endpoint). Both expire in 5 minutes.
+    RECORDING_URLS: Literal["s3", "proxy"] = "s3"
+    BLOB_BACKEND: Literal["memory", "s3"] = "s3"
     STRIPE_SECRET_KEY: SecretStr | None = None
     STRIPE_WEBHOOK_SECRET: SecretStr | None = None
     POSTMARK_SERVER_TOKEN: SecretStr | None = None

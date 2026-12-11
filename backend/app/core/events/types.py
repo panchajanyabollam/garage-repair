@@ -20,6 +20,7 @@ class EventType(StrEnum):
     QUOTE_ACCEPTED = "quote.accepted"
     QUOTE_DECLINED = "quote.declined"
     JOB_COMPLETED = "job.completed"
+    JOB_UPDATED = "job.updated"  # dashboard live updates only (SSE), no worker
     REVIEW_FEEDBACK_RECEIVED = "review.feedback_received"
     CONTACT_OPTED_OUT = "contact.opted_out"
     TENANT_CREATED = "tenant.created"

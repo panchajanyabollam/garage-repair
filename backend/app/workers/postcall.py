@@ -44,7 +44,7 @@ from app.integrations.messaging.base import (
     SmsSender,
     segments,
 )
-from app.integrations.storage.blobs import BlobStore
+from app.integrations.storage.blobs import BlobStore, build_blob_store
 from app.observability.logging import bind_context, get_logger
 from app.settings import Settings
 from app.workers import messages as tpl
@@ -530,7 +530,7 @@ async def store_recording(deps: PostCallDeps, tenant_id: uuid.UUID, call_id: uui
         return None
     r = await deps.http.get(url)
     r.raise_for_status()
-    key = f"recordings/{tenant_id}/{call_id}.wav"
+    key = f"tenants/{tenant_id}/recordings/{call_id}.wav"  # per-tenant prefix (spec 17)
     await deps.blobs.put(key, r.content, r.headers.get("content-type", "audio/wav"))
     async with tenant_session(tenant_id, deps.engine) as db:
         await telephony.save_call_metrics(db, provider_call_id, {"recording_s3_key": key})
@@ -544,7 +544,6 @@ def build_postcall_deps(settings: Settings) -> PostCallDeps:
     from app.agent.factory import provider
     from app.integrations.messaging.email_senders import PostmarkEmail, SmtpEmail
     from app.integrations.messaging.sms_senders import AwsSms, NoSms, RetellSms
-    from app.integrations.storage.blobs import S3BlobStore
 
     email: EmailSender
     blobs: BlobStore
@@ -562,9 +561,9 @@ def build_postcall_deps(settings: Settings) -> PostCallDeps:
             raise RuntimeError("EMAIL_BACKEND=postmark needs POSTMARK_SERVER_TOKEN")
         email = PostmarkEmail(settings.POSTMARK_SERVER_TOKEN.get_secret_value(), settings.EMAIL_FROM)
     if settings.USE_FAKES:
-        from app.integrations.fakes.messaging import FakeBlobStore, FakeSms
+        from app.integrations.fakes.messaging import FakeSms
 
-        staff, customer, blobs = FakeSms(), FakeSms(require_from=True), FakeBlobStore()
+        staff, customer = FakeSms(), FakeSms(require_from=True)
     else:
         from app.channels.voice.retell.router import build_voice_deps
 
@@ -579,9 +578,7 @@ def build_postcall_deps(settings: Settings) -> PostCallDeps:
         else:
             staff = NoSms()
         customer = RetellSms(retell, settings.RETELL_SMS_NOTIFY_AGENT_ID)
-        blobs = S3BlobStore(
-            settings.S3_BUCKET, settings.AWS_REGION, settings.AWS_ENDPOINT_URL, settings.KMS_KEY_ID
-        )
+    blobs = build_blob_store(settings)
     llm: LLMClient | None = None
     if provider(settings) == "anthropic" and settings.ANTHROPIC_API_KEY is not None:
         from app.agent.llm.anthropic_client import AnthropicLLM

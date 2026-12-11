@@ -4,7 +4,7 @@ from datetime import date, datetime, time
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 Urgency = Literal["safety", "urgent", "routine"]
 
@@ -238,6 +238,14 @@ class CallOut(Out):
     transcript: list[Any]
     conversation_id: UUID | None
     contact_id: UUID | None
+    sentiment: str | None = None
+    cost_cents: int | None = None
+    recording_s3_key: str | None = Field(default=None, exclude=True)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def has_recording(self) -> bool:
+        return bool(self.recording_s3_key)
 
 
 class CallbackIn(In):

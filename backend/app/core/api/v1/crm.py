@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import any_, select
 
 from app.core.api.deps import Db, Limit, TenantId, idempotent, list_page
+from app.core.auth.principal import Staff
 from app.core.models import Call, Callback, Contact, Conversation, Interaction
 from app.core.schemas.common import (
     CallbackIn,
@@ -30,7 +31,7 @@ from app.core.schemas.common import (
 from app.core.services import contacts as contact_svc
 from app.core.services import people, work
 
-router = APIRouter(prefix="/v1", tags=["crm"])
+router = APIRouter(prefix="/v1", tags=["crm"], dependencies=[Staff])
 
 
 # --- contacts ---

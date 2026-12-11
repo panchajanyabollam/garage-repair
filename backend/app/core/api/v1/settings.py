@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import delete, select
 
 from app.core.api.deps import Db, TenantId, idempotent
+from app.core.auth.principal import Staff
 from app.core.config.effective import ConfigCache
 from app.core.models import BusinessHours, Holiday
 from app.core.schemas.common import HolidayIn, HolidayOut, HoursItem, HoursOut, SettingsPatch
@@ -18,7 +19,7 @@ from app.core.services import people
 from app.core.services import tenants as tenant_svc
 from app.core.services.errors import NotFound
 
-router = APIRouter(prefix="/v1", tags=["settings"])
+router = APIRouter(prefix="/v1", tags=["settings"], dependencies=[Staff])
 
 
 @router.get("/settings", response_model=EffectiveConfigOut)

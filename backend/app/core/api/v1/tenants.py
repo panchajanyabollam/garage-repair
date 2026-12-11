@@ -8,12 +8,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth.principal import Staff
 from app.core.auth.tenant_context import require_tenant, tenant_db
 from app.core.config.effective import ConfigCache
 from app.core.schemas.tenants import EffectiveConfigOut, TenantOut
 from app.core.services import tenants as svc
 
-router = APIRouter(prefix="/v1", tags=["tenants"])
+router = APIRouter(prefix="/v1", tags=["tenants"], dependencies=[Staff])
 
 TenantId = Annotated[uuid.UUID, Depends(require_tenant)]
 Db = Annotated[AsyncSession, Depends(tenant_db)]

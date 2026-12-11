@@ -6,6 +6,7 @@ import itertools
 from dataclasses import dataclass, field
 
 from app.integrations.messaging.base import Email, NotConfigured, Sms
+from app.integrations.storage.blobs import BlobNotFound
 
 
 @dataclass
@@ -39,3 +40,11 @@ class FakeBlobStore:
 
     async def put(self, key: str, data: bytes, content_type: str) -> None:
         self.blobs[key] = (data, content_type)
+
+    async def get(self, key: str) -> tuple[bytes, str]:
+        if key not in self.blobs:
+            raise BlobNotFound(key)
+        return self.blobs[key]
+
+    async def presign(self, key: str, ttl_s: int) -> str:
+        return f"memory://{key}?ttl={ttl_s}"

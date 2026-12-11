@@ -19,12 +19,16 @@ from app.channels.voice.retell import router as retell_router
 from app.core.api.errors import install_error_handlers
 from app.core.api.v1 import agent as agent_api
 from app.core.api.v1 import crm as crm_api
+from app.core.api.v1 import dashboard as dashboard_api
 from app.core.api.v1 import jobs as jobs_api
+from app.core.api.v1 import me as me_api
 from app.core.api.v1 import people as people_api
 from app.core.api.v1 import settings as settings_api
+from app.core.api.v1 import tech as tech_api
 from app.core.api.v1 import tenants as tenants_api
-from app.core.auth.service_tokens import service_token_resolver
-from app.core.auth.tenant_context import TenantResolver, dev_header_resolver, tenant_context_middleware
+from app.core.auth.clerk import ClerkVerifier
+from app.core.auth.resolvers import default_resolvers
+from app.core.auth.tenant_context import TenantResolver, tenant_context_middleware
 from app.core.config.effective import ConfigCache, RedisConfigCache
 from app.core.services.holds import HoldStore, RedisHoldStore
 from app.observability.health import HealthCheck, default_checks, run_checks
@@ -70,7 +74,7 @@ def create_app(
     resolvers = (
         tenant_resolvers
         if tenant_resolvers is not None
-        else [service_token_resolver(settings), dev_header_resolver(settings)]
+        else default_resolvers(settings, ClerkVerifier.from_settings(settings))
     )
 
     # Registered first = runs inside request_context, so tenant_id lands on the same log context.
@@ -113,6 +117,17 @@ def create_app(
         return JSONResponse(body, status_code=200 if ok else 503)
 
     install_error_handlers(app)
-    for module in (tenants_api, settings_api, people_api, crm_api, jobs_api, agent_api, retell_router):
+    for module in (
+        tenants_api,
+        settings_api,
+        people_api,
+        crm_api,
+        jobs_api,
+        agent_api,
+        retell_router,
+        me_api,
+        dashboard_api,
+        tech_api,
+    ):
         app.include_router(module.router)
     return app

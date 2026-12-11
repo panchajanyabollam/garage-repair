@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
 from app.core.api.deps import Cfg, Db, Holds, Limit, Now, TenantId, idempotent, list_page
+from app.core.auth.principal import Staff
 from app.core.models import Job
 from app.core.schemas.common import (
     AvailabilityOut,
@@ -24,7 +25,7 @@ from app.core.schemas.common import (
 )
 from app.core.services import people, scheduling, work
 
-router = APIRouter(prefix="/v1", tags=["jobs"])
+router = APIRouter(prefix="/v1", tags=["jobs"], dependencies=[Staff])
 
 
 @router.get("/jobs", response_model=Page[JobOut])

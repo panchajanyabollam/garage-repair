@@ -182,7 +182,10 @@ async def update_job(db: AsyncSession, tenant_id: uuid.UUID, job_id: uuid.UUID, 
         if new_status == "completed":
             job.completed_at = datetime.now(UTC)
             await emit(db, tenant_id, EventType.JOB_COMPLETED, {"job_id": str(job.id)})
+    changed = sorted(k for k, v in patch.items() if getattr(job, k) != v)
     for k, v in patch.items():
         setattr(job, k, v)
     await db.flush()
+    if changed or new_status is not None:
+        await emit(db, tenant_id, EventType.JOB_UPDATED, {"job_id": str(job.id), "fields": changed})
     return job

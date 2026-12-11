@@ -2693,6 +2693,428 @@
           }
         }
       }
+    },
+    "/v1/me": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Me",
+        "operationId": "me_v1_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dev/logins": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Dev Logins",
+        "description": "Demo users to sign in as. Only when dev login is on (never staging/production).",
+        "operationId": "dev_logins_v1_dev_logins_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DevLogin"
+                  },
+                  "type": "array",
+                  "title": "Response Dev Logins V1 Dev Logins Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dev/session": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Dev Login",
+        "operationId": "dev_login_v1_dev_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevSessionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevSessionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/home": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Home",
+        "operationId": "home_v1_home_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/calls/{call_id}/recording": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Recording Link",
+        "operationId": "recording_link_v1_calls__call_id__recording_get",
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingLink"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/billing": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Billing",
+        "operationId": "billing_v1_billing_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/stream": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Events",
+        "description": "Server-sent events: one `event: <type>` per new outbox event for this tenant (RLS-scoped poll every\n1.5 s), plus a heartbeat comment every 15 s. The browser refetches what changed.",
+        "operationId": "events_v1_events_stream_get",
+        "parameters": [
+          {
+            "name": "max_s",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 3600.0,
+              "title": "Max S"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tech/jobs": {
+      "get": {
+        "tags": [
+          "tech"
+        ],
+        "summary": "My Jobs",
+        "operationId": "my_jobs_v1_tech_jobs_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TechJobOut"
+                  },
+                  "type": "array",
+                  "title": "Response My Jobs V1 Tech Jobs Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tech/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "tech"
+        ],
+        "summary": "My Job",
+        "operationId": "my_job_v1_tech_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechJobOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tech/jobs/{job_id}/status": {
+      "post": {
+        "tags": [
+          "tech"
+        ],
+        "summary": "Set Status",
+        "operationId": "set_status_v1_tech_jobs__job_id__status_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TechStatusIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechJobOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tech/oncall": {
+      "get": {
+        "tags": [
+          "tech"
+        ],
+        "summary": "My Oncall",
+        "operationId": "my_oncall_v1_tech_oncall_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechOncallOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "tech"
+        ],
+        "summary": "Set Oncall",
+        "operationId": "set_oncall_v1_tech_oncall_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TechOncallIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechOncallOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tech/transfers": {
+      "get": {
+        "tags": [
+          "tech"
+        ],
+        "summary": "My Transfers",
+        "operationId": "my_transfers_v1_tech_transfers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TechTransferOut"
+                  },
+                  "type": "array",
+                  "title": "Response My Transfers V1 Tech Transfers Get"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2971,6 +3393,54 @@
         "additionalProperties": false,
         "type": "object",
         "title": "AvailabilityQuery"
+      },
+      "BillingOut": {
+        "properties": {
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period Start"
+          },
+          "minutes_used": {
+            "type": "number",
+            "title": "Minutes Used"
+          },
+          "usage": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/UsageLine"
+            },
+            "type": "object",
+            "title": "Usage"
+          },
+          "stripe_customer": {
+            "type": "boolean",
+            "title": "Stripe Customer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan",
+          "status",
+          "period_start",
+          "minutes_used",
+          "usage",
+          "stripe_customer"
+        ],
+        "title": "BillingOut"
       },
       "BookingIn": {
         "properties": {
@@ -3397,6 +3867,33 @@
               }
             ],
             "title": "Contact Id"
+          },
+          "sentiment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentiment"
+          },
+          "cost_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Cents"
+          },
+          "has_recording": {
+            "type": "boolean",
+            "title": "Has Recording",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -3415,7 +3912,8 @@
           "summary",
           "transcript",
           "conversation_id",
-          "contact_id"
+          "contact_id",
+          "has_recording"
         ],
         "title": "CallOut"
       },
@@ -4203,6 +4701,75 @@
         ],
         "title": "ConversationStartIn"
       },
+      "DevLogin": {
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tenant Id"
+          },
+          "tenant_name": {
+            "type": "string",
+            "title": "Tenant Name"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tenant_id",
+          "tenant_name",
+          "user_id",
+          "name",
+          "role"
+        ],
+        "title": "DevLogin"
+      },
+      "DevSessionIn": {
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tenant Id"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tenant_id",
+          "user_id"
+        ],
+        "title": "DevSessionIn"
+      },
+      "DevSessionOut": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "DevSessionOut"
+      },
       "EffectiveConfig": {
         "properties": {
           "tenant_id": {
@@ -4393,6 +4960,52 @@
           "label"
         ],
         "title": "HolidayOut"
+      },
+      "HomeOut": {
+        "properties": {
+          "calls_today": {
+            "type": "integer",
+            "title": "Calls Today"
+          },
+          "emergencies_today": {
+            "type": "integer",
+            "title": "Emergencies Today"
+          },
+          "bookings_today": {
+            "type": "integer",
+            "title": "Bookings Today"
+          },
+          "visits_today": {
+            "type": "integer",
+            "title": "Visits Today"
+          },
+          "open_callbacks": {
+            "type": "integer",
+            "title": "Open Callbacks"
+          },
+          "revenue_recovered_cents_month": {
+            "type": "integer",
+            "title": "Revenue Recovered Cents Month"
+          },
+          "recent_calls": {
+            "items": {
+              "$ref": "#/components/schemas/CallOut"
+            },
+            "type": "array",
+            "title": "Recent Calls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "calls_today",
+          "emergencies_today",
+          "bookings_today",
+          "visits_today",
+          "open_callbacks",
+          "revenue_recovered_cents_month",
+          "recent_calls"
+        ],
+        "title": "HomeOut"
       },
       "HoursItem": {
         "properties": {
@@ -4923,6 +5536,69 @@
         ],
         "title": "LookupIn"
       },
+      "MeOut": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "office",
+              "technician"
+            ],
+            "title": "Role"
+          },
+          "locale": {
+            "type": "string",
+            "title": "Locale"
+          },
+          "tenant": {
+            "$ref": "#/components/schemas/TenantBrief"
+          },
+          "technician_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technician Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "email",
+          "role",
+          "locale",
+          "tenant",
+          "technician_id"
+        ],
+        "title": "MeOut"
+      },
       "NotifyPolicy": {
         "properties": {
           "call_summary": {
@@ -5299,6 +5975,29 @@
         ],
         "title": "Persona"
       },
+      "PlanOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "included_minutes": {
+            "type": "integer",
+            "title": "Included Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "included_minutes"
+        ],
+        "title": "PlanOut"
+      },
       "Policies": {
         "properties": {
           "transfer_policy": {
@@ -5358,6 +6057,25 @@
           "max_cents"
         ],
         "title": "PriceRange"
+      },
+      "RecordingLink": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "RecordingLink"
       },
       "RecordingPolicy": {
         "properties": {
@@ -5547,6 +6265,333 @@
         "type": "object",
         "title": "SettingsPatch"
       },
+      "TechJobOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "contact_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Id"
+          },
+          "job_type": {
+            "type": "string",
+            "title": "Job Type"
+          },
+          "attributes": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Attributes"
+          },
+          "urgency": {
+            "type": "string",
+            "title": "Urgency"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "window_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Start"
+          },
+          "window_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window End"
+          },
+          "technician_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technician Id"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "needs_confirmation": {
+            "type": "boolean",
+            "title": "Needs Confirmation"
+          },
+          "estimated_value_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Value Cents"
+          },
+          "invoiced_value_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoiced Value Cents"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "customer_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Phone"
+          },
+          "maps_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maps Url"
+          },
+          "job_type_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Type Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "contact_id",
+          "job_type",
+          "attributes",
+          "urgency",
+          "status",
+          "address",
+          "window_start",
+          "window_end",
+          "technician_id",
+          "source",
+          "needs_confirmation",
+          "estimated_value_cents",
+          "invoiced_value_cents",
+          "notes",
+          "completed_at",
+          "created_at"
+        ],
+        "title": "TechJobOut"
+      },
+      "TechOncallIn": {
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "on"
+        ],
+        "title": "TechOncallIn"
+      },
+      "TechOncallOut": {
+        "properties": {
+          "on_call": {
+            "type": "boolean",
+            "title": "On Call"
+          }
+        },
+        "type": "object",
+        "required": [
+          "on_call"
+        ],
+        "title": "TechOncallOut"
+      },
+      "TechStatusIn": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "dispatched",
+              "in_progress",
+              "completed"
+            ],
+            "title": "Status"
+          },
+          "invoiced_value_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoiced Value Cents"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "TechStatusIn"
+      },
+      "TechTransferOut": {
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Call Id"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "caller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caller"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "call_id",
+          "at",
+          "status",
+          "caller",
+          "summary"
+        ],
+        "title": "TechTransferOut"
+      },
       "TechnicianIn": {
         "properties": {
           "name": {
@@ -5715,6 +6760,35 @@
         "additionalProperties": false,
         "type": "object",
         "title": "TechnicianPatch"
+      },
+      "TenantBrief": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "business_shape": {
+            "type": "string",
+            "title": "Business Shape"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "timezone",
+          "business_shape"
+        ],
+        "title": "TenantBrief"
       },
       "TenantOut": {
         "properties": {
@@ -6192,6 +7266,24 @@
           "cost_micros"
         ],
         "title": "UsageIn"
+      },
+      "UsageLine": {
+        "properties": {
+          "cost_cents": {
+            "type": "integer",
+            "title": "Cost Cents"
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cost_cents",
+          "quantity"
+        ],
+        "title": "UsageLine"
       },
       "UserIn": {
         "properties": {
