@@ -1,0 +1,17 @@
+name: Deploy production
+
+# Phase 0 skeleton. Phase 8 wires: manual approval (GitHub environment "production")
+# -> migrate -> rolling deploy -> smoke -> auto rollback on failed health/smoke.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Deploy (phase 8)
+        run: echo "Not wired yet. See docs/DEPLOYMENT.md."

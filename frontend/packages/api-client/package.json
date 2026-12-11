@@ -1,0 +1,17 @@
+{
+  "name": "@doordesk/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Typed client generated from the backend OpenAPI schema (openapi-typescript + openapi-fetch).",
+  "main": "src/index.ts",
+  "scripts": {
+    "generate": "openapi-typescript ../../../docs/openapi.json -o src/schema.d.ts",
+    "build": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "echo 'no tests yet (client is generated)'"
+  },
+  "dependencies": { "openapi-fetch": "^0.17.0" },
+  "devDependencies": { "openapi-typescript": "^7.13.0", "typescript": "~5.9.3" }
+}

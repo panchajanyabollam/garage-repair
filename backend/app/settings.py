@@ -1,0 +1,128 @@
+"""All runtime configuration, read from environment variables (see `.env.example`).
+
+Every env var the product uses is declared here, even ones that later phases consume, so
+`.env.example` and this file stay the single source of truth. Secrets are `SecretStr | None`
+so local dev and tests run with fakes and no paid accounts (`USE_FAKES=true`).
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from functools import lru_cache
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Env(StrEnum):
+    local = "local"
+    test = "test"
+    staging = "staging"
+    production = "production"
+
+
+class QueueBackend(StrEnum):
+    redis = "redis"
+    sqs = "sqs"
+    memory = "memory"
+
+
+class StaffSmsProvider(StrEnum):
+    """Open decision D10: how owner/on-call alerts are sent. Config only, see docs/DECISIONS.md."""
+
+    aws = "aws"
+    retell = "retell"
+    none = "none"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # --- product / runtime ---
+    PRODUCT_NAME: str = "DoorDesk"
+    ENV: Env = Env.local
+    LOG_LEVEL: str = "INFO"
+    LOG_JSON: bool = True
+    PUBLIC_API_URL: str = "http://localhost:8000"
+    PUBLIC_WEB_URL: str = "http://localhost:3000"
+    USE_FAKES: bool = True
+    GIT_SHA: str = "dev"
+
+    # --- data ---
+    DATABASE_URL: str = "postgresql+asyncpg://doordesk_app:doordesk_app@localhost:5432/doordesk"
+    DATABASE_ADMIN_URL: str = "postgresql+asyncpg://doordesk:doordesk@localhost:5432/doordesk"
+    REDIS_URL: str = "redis://localhost:6379/0"
+    QUEUE_BACKEND: QueueBackend = QueueBackend.redis
+    AWS_REGION: str = "us-east-1"
+    AWS_ENDPOINT_URL: str | None = None  # localstack in dev
+    S3_BUCKET: str = "doordesk-local"
+    KMS_KEY_ID: str | None = None
+
+    # --- Retell (voice + customer SMS) ---
+    RETELL_API_KEY: SecretStr | None = None
+    RETELL_LLM_WS_URL: str = "ws://localhost:8000/v1/voice/retell/llm"
+    RETELL_EVENTS_URL: str = "http://localhost:8000/v1/voice/retell/events"
+    RETELL_INBOUND_URL: str = "http://localhost:8000/v1/voice/retell/inbound"
+    RETELL_SMS_EVENTS_URL: str = "http://localhost:8000/v1/sms/retell/events"
+    RETELL_DEFAULT_VOICE_EN: str = "retell-default-en"
+    RETELL_DEFAULT_VOICE_ES: str = "retell-default-es"
+
+    # --- staff alerts (open decision) ---
+    STAFF_SMS_PROVIDER: StaffSmsProvider = StaffSmsProvider.aws
+    AWS_SMS_ORIGINATION_NUMBER: str | None = None
+
+    # --- LLMs (model ids live in config, never in code) ---
+    ANTHROPIC_API_KEY: SecretStr | None = None
+    OPENAI_API_KEY: SecretStr | None = None
+    LLM_VOICE_MODEL: str = "claude-haiku-5-5"
+    LLM_ASYNC_MODEL: str = "claude-sonnet-5-5"
+    LLM_FALLBACK_MODEL: str = "gpt-4.1-mini"
+    LLM_FIRST_TOKEN_TIMEOUT_MS: int = 1500
+
+    # --- auth / billing / email ---
+    CLERK_SECRET_KEY: SecretStr | None = None
+    CLERK_PUBLISHABLE_KEY: str | None = None
+    CLERK_WEBHOOK_SECRET: SecretStr | None = None
+    STRIPE_SECRET_KEY: SecretStr | None = None
+    STRIPE_WEBHOOK_SECRET: SecretStr | None = None
+    POSTMARK_SERVER_TOKEN: SecretStr | None = None
+    POSTMARK_INBOUND_SECRET: SecretStr | None = None
+    SMTP_URL: str = "smtp://localhost:1025"  # mailpit in dev
+
+    # --- Google / Microsoft / CRMs / lead sources ---
+    GOOGLE_CLIENT_ID: str | None = None
+    GOOGLE_CLIENT_SECRET: SecretStr | None = None
+    GOOGLE_MAPS_API_KEY: SecretStr | None = None
+    MS_CLIENT_ID: str | None = None
+    MS_CLIENT_SECRET: SecretStr | None = None
+    JOBBER_CLIENT_ID: str | None = None
+    JOBBER_CLIENT_SECRET: SecretStr | None = None
+    HCP_CLIENT_ID: str | None = None
+    HCP_CLIENT_SECRET: SecretStr | None = None
+    SERVICETITAN_CLIENT_ID: str | None = None
+    SERVICETITAN_CLIENT_SECRET: SecretStr | None = None
+    SERVICETITAN_APP_KEY: SecretStr | None = None
+    THUMBTACK_CLIENT_ID: str | None = None
+    THUMBTACK_CLIENT_SECRET: SecretStr | None = None
+    ANGI_API_KEY: SecretStr | None = None
+    GOOGLE_ADS_DEVELOPER_TOKEN: SecretStr | None = None
+    GOOGLE_ADS_CLIENT_ID: str | None = None
+    GOOGLE_ADS_CLIENT_SECRET: SecretStr | None = None
+
+    # --- observability ---
+    SENTRY_DSN: str | None = None
+    SENTRY_TRACES_SAMPLE_RATE: float = 0.0
+    OTEL_EXPORTER_OTLP_ENDPOINT: str | None = None
+
+    # --- workers ---
+    WORKER_HEARTBEAT_FILE: str = "/tmp/doordesk-worker-heartbeat"  # noqa: S108
+    WORKER_POLL_BLOCK_MS: int = 5000
+
+    @property
+    def is_deployed(self) -> bool:
+        return self.ENV in (Env.staging, Env.production)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

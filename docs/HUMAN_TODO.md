@@ -1,0 +1,24 @@
+# Things a human must do
+
+From BUILD_SPEC section 21. Tick them off as they are done. The build continues against fakes meanwhile.
+
+## Accounts and keys
+- [ ] Retell accounts + API keys (staging and prod), billing for numbers and the SMS add-on (needed from phase 4)
+- [ ] A2P 10DLC business profile / brand / campaign in Retell (customer SMS)
+- [ ] Staff alert SMS: decide the provider (open decision); if AWS, an AWS toll-free number + verification
+- [ ] Anthropic API key and OpenAI API key (phase 3 nightly evals)
+- [ ] AWS accounts (staging, production)
+- [ ] Domain + DNS
+- [ ] Clerk application (phase 6)
+- [ ] Stripe account + products/prices (phase 7)
+- [ ] Postmark server + sender domain with DKIM/SPF (phase 5)
+- [ ] Google Cloud project: Calendar, Places, Maps, Business Profile API access request
+- [ ] Microsoft Entra app (Outlook calendar)
+- [ ] Jobber developer app; Housecall Pro API access; ServiceTitan partner application
+- [ ] Angi and Thumbtack partner access; Google Ads API developer token (LSA)
+
+## Product inputs
+- [ ] Product name (placeholder: DoorDesk, one config value `PRODUCT_NAME`)
+- [ ] Plan prices and limits
+- [ ] Default average job value per job type (revenue recovered)
+- [ ] Legal copy: terms, privacy, call recording disclosure

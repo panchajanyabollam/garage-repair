@@ -1,0 +1,15 @@
+{
+  "name": "@doordesk/widget",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Embeddable chat widget (Preact + WebSocket, < 40 KB gz). Built out in phase 11.",
+  "scripts": {
+    "build": "vite build",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": { "preact": "^10.29.0" },
+  "devDependencies": { "typescript": "~5.9.3", "vite": "^6.4.0", "vitest": "^3.2.0" }
+}

@@ -1,0 +1,22 @@
+name: Deploy staging
+
+# Phase 0 skeleton. Phase 8 wires: build + push images to ECR -> run migrations (one-off ECS task)
+# -> deploy staging -> smoke tests. Until then this only builds the images.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images
+        run: |
+          docker build -f infra/docker/api.Dockerfile --build-arg GIT_SHA=${{ github.sha }} -t doordesk-api backend
+          docker build -f infra/docker/worker.Dockerfile --build-arg GIT_SHA=${{ github.sha }} -t doordesk-worker backend
+          docker build -f infra/docker/web.Dockerfile --build-arg GIT_SHA=${{ github.sha }} -t doordesk-web frontend
+      - name: Deploy (phase 8)
+        run: echo "Not wired yet. See docs/DEPLOYMENT.md."
