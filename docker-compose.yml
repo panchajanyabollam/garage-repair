@@ -16,6 +16,7 @@ x-backend-env: &backend-env
   AWS_SECRET_ACCESS_KEY: test
   S3_BUCKET: doordesk-local
   SMTP_URL: smtp://mailpit:1025
+  EMAIL_BACKEND: smtp
 
 services:
   postgres:

@@ -69,8 +69,15 @@ async def handle_event(deps: VoiceDeps, ev: p.CallEvent) -> str:
                 "disconnect_reason": (c.disconnection_reason or "")[:64] or None,
                 "transcript": c.transcript_object or None,
             }
+            flags: dict[str, Any] = {}
             if (c.metadata or {}).get("mode") == "fallback":
-                data["flags"] = {"handled_by": "fallback_agent"}
+                flags["handled_by"] = "fallback_agent"
+            if c.recording_url:
+                flags["recording_url"] = c.recording_url
+            if c.call_cost:
+                flags["retell_cost"] = c.call_cost
+            if flags:
+                data["flags"] = flags
             await telephony.ensure_call(db, tid, c.call_id, base)
             await telephony.call_ended(db, tid, c.call_id, data, now)
         elif ev.event == "call_analyzed":

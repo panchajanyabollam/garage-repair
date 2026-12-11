@@ -44,8 +44,11 @@ class MemoryQueue:
         return msg.id
 
     async def receive(self, queue: str, block_ms: int) -> list[Message]:
+        q = self._q(queue)
+        if not q.empty():  # don't race a ready item against the timeout
+            return [q.get_nowait()]
         try:
-            return [await asyncio.wait_for(self._q(queue).get(), timeout=block_ms / 1000)]
+            return [await asyncio.wait_for(q.get(), timeout=block_ms / 1000)]
         except TimeoutError:
             return []
 

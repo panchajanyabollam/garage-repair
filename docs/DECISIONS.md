@@ -66,3 +66,8 @@
 | 2026-12-11 | 4 | Transfer is cold (`transfer_number`). Any `response_required` after a transfer = that target didn't answer → next ring target, then urgent callback. Retell docs don't say whether a failed cold transfer returns the caller, so `call_ended` with no bridged transfer also creates the urgent callback + `transfer.failed`. | Docs silent; never leave an emergency without an owner alert. |
 | 2026-12-11 | 4 | Fallback agent: Retell LLM via `create-retell-llm`, referenced as `response_engine {type: "retell-llm", llm_id}`; LLM updates use `PATCH /update-retell-llm/{id}`. Both shapes inferred from the API naming, to confirm on first real run. | Docs pages didn't show them explicitly. |
 | 2026-12-11 | 4 | Reconciliation uses `POST /v3/list-calls` (range filter on start_timestamp, pagination_key) and `GET /v1/get-call/{id}` for transcripts. | Docs: v3 list omits transcripts. |
+| 2026-12-11 | 5 | Summary facts (outcome, job, window, address, phone) are written by code; the model only writes the narrative. | A summary must never invent an appointment. |
+| 2026-12-11 | 5 | `call.analyzed` re-runs the summarizer only when no summary exists. | One model call per call (usage). |
+| 2026-12-11 | 5 | Customer texts go out only from a tenant number with `a2p_status=approved`; otherwise email, otherwise skipped (logged). | A2P rules; never text from an unregistered number. |
+| 2026-12-11 | 5 | Retell SMS = `create-sms-chat` with an SMS agent whose first message is `{{message}}` (`RETELL_SMS_NOTIFY_AGENT_ID`). | Retell has no plain "send SMS" endpoint. |
+| 2026-12-11 | 5 | Idempotency row is written after the handler succeeds; handlers also dedupe each send by key. | Crash mid-handler re-runs it without double-texting. |

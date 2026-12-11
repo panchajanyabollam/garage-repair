@@ -9,6 +9,7 @@ class EventType(StrEnum):
     CALL_STARTED = "call.started"
     CALL_COMPLETED = "call.completed"
     CALL_ANALYZED = "call.analyzed"
+    CALL_SUMMARIZED = "call.summarized"
     TRANSFER_FAILED = "transfer.failed"
     BOOKING_CREATED = "booking.created"
     BOOKING_UPDATED = "booking.updated"
@@ -31,7 +32,8 @@ class EventType(StrEnum):
 # event type -> queues. Workers that don't exist yet still get their queue so nothing is lost; each phase
 # that adds a worker starts consuming. (spec 11 table)
 ROUTES: dict[EventType, tuple[str, ...]] = {
-    EventType.CALL_COMPLETED: ("summarizer", "usage_meter", "scorer"),
+    EventType.CALL_COMPLETED: ("summarizer", "usage_meter", "recordings", "scorer"),
+    EventType.CALL_SUMMARIZED: ("notifier",),
     EventType.CALL_ANALYZED: ("summarizer",),
     EventType.TRANSFER_FAILED: ("notifier",),
     EventType.BOOKING_CREATED: ("notifier", "followup_scheduler", "crm_sync", "calendar_sync"),

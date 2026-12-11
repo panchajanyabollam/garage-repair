@@ -110,6 +110,12 @@ async def retell_check(args: argparse.Namespace) -> None:
     sys.exit(0 if res.ok else 1)
 
 
+async def send_reminders(args: argparse.Namespace) -> None:
+    from app.workers.postcall import deps, send_due_reminders
+
+    print(f"sent {await send_due_reminders(deps(), limit=args.limit)} due reminders")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -127,6 +133,8 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("retell-check", help="validate our Retell API calls against the real API (no number)")
     p.add_argument("--tenant", default="acme")
     p.add_argument("--delete-llm", action="append", help="Retell LLM id left behind by an earlier run")
+    p = sub.add_parser("send-reminders", help="send appointment reminders that are due now")
+    p.add_argument("--limit", type=int, default=200)
     args = parser.parse_args(argv)
     if args.command == "chat":
         asyncio.run(chat(args))
@@ -136,6 +144,8 @@ def main(argv: list[str] | None = None) -> None:
         asyncio.run(retell_reconcile(args))
     elif args.command == "retell-check":
         asyncio.run(retell_check(args))
+    elif args.command == "send-reminders":
+        asyncio.run(send_reminders(args))
 
 
 if __name__ == "__main__":

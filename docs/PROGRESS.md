@@ -1,5 +1,38 @@
 # Progress
 
+## Phase 5: Post-call pipeline (2026-12-11)
+
+**Built**
+- Workers (`app/workers/postcall.py`), each behind `once()` (`processed_messages`, keyed on the outbox
+  `event_id`) plus per-send dedupe keys on `notifications`:
+  - `summarizer` (call.completed; call.analyzed only fills a missing summary): facts written by code from the
+    call brief, a 1-2 sentence narrative + sentiment from `LLM_ASYNC_MODEL`; falls back to the facts alone.
+    Emits `call.summarized` once.
+  - `notifier`: owner/office/on-call summary (email and/or SMS per `notify_policy`), urgent alerts for
+    `transfer.failed` and urgent/safety `callback.created` (one per emergency per recipient and channel),
+    customer booking confirmation (Retell SMS from the tenant's A2P-approved number, else email) and
+    scheduled 24 h / 2 h reminders.
+  - `reminders` sweep (`python -m app.cli send-reminders`; cancelled if the job moved or was cancelled).
+  - `usage_meter`: Retell cost from `call_cost.combined_cost` (else per-minute estimate), LLM rows linked to
+    the call, email/SMS rows per send; `calls.cost_cents` recomputed.
+  - `recordings`: copies Retell's `recording_url` to S3 (SSE-KMS) and stores the key.
+- Adapters with fakes: Postmark / SMTP email, AWS End User Messaging SMS / Retell SMS / none (`STAFF_SMS_PROVIDER`),
+  S3 blob store. Unit prices in `config/unit_prices.yaml`.
+- Migration 0004: notifications get `dedupe_key` (unique per tenant), `due_at`, `sent_at`, `call_id`, `payload`.
+- `call_ended` webhook stores `recording_url` and `call_cost`.
+- Default Retell voice `retell-Cimo` (Panchu's pick, verified against the live voice list). Spanish voice
+  left as a placeholder (English first, by Panchu's choice).
+
+**Acceptance**
+- Core E2E (18.4) in `tests/e2e/test_core_path.py`, all fakes: inbound call → WebSocket booking →
+  call_ended + call_analyzed → relay → workers → job and summary visible through the API, owner summary
+  email sent once, customer confirmation SMS from the tenant number, recording stored, cost rows for
+  retell/llm/email/sms; redelivery sends nothing new; reminders sent once at due time. A dropped emergency
+  transfer gives exactly one urgent alert per recipient and channel. Runs in CI.
+- Full suite 215 passed; coverage 94% on core + agent; ruff, mypy clean.
+- Staging (owner gets email + SMS within 60 s of a real call): waits for staging (phase 8) and the Postmark
+  token / SMS sender in `HUMAN_TODO.md`.
+
 ## Phase 4: Retell voice channel (2026-12-11)
 
 **Built** (`backend/app/channels/voice/retell/`)

@@ -16,7 +16,10 @@ From BUILD_SPEC section 21. Tick them off as they are done. The build continues 
 - [ ] Domain + DNS
 - [ ] Clerk application (phase 6)
 - [ ] Stripe account + products/prices (phase 7)
-- [ ] Postmark server + sender domain with DKIM/SPF (phase 5)
+- [ ] Postmark server + sender domain with DKIM/SPF (phase 5): set `POSTMARK_SERVER_TOKEN`, `EMAIL_FROM`
+- [ ] Staff-alert SMS: decide `STAFF_SMS_PROVIDER` (aws|retell|none). AWS needs a toll-free/10DLC origination number (`AWS_SMS_ORIGINATION_NUMBER`)
+- [ ] Retell SMS: A2P registration for tenant numbers, and an SMS chat agent whose first message is `{{message}}` (`RETELL_SMS_NOTIFY_AGENT_ID`)
+- [ ] Spanish Retell voice (`RETELL_DEFAULT_VOICE_ES`), when Spanish is switched on
 - [ ] Google Cloud project: Calendar, Places, Maps, Business Profile API access request
 - [ ] Microsoft Entra app (Outlook calendar)
 - [ ] Jobber developer app; Housecall Pro API access; ServiceTitan partner application

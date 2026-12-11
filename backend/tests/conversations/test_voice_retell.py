@@ -467,7 +467,9 @@ def test_turn_latency_p50_recorded():
 # --- helpers -------------------------------------------------------------------------------------
 
 
-async def _event(v: Voice, event: str, call_id: str, *, transfer: str | None = None) -> httpx.Response:
+async def _event(
+    v: Voice, event: str, call_id: str, *, transfer: str | None = None, extra: dict[str, Any] | None = None
+) -> httpx.Response:
     start = int(v.deps.now().timestamp() * 1000)
     body: dict[str, Any] = {
         "event": event,
@@ -486,6 +488,7 @@ async def _event(v: Voice, event: str, call_id: str, *, transfer: str | None = N
     }
     if transfer:
         body["transfer_destination"] = {"number": transfer}
+    body["call"].update(extra or {})
     return await v.post_signed("/v1/voice/retell/events", body)
 
 
