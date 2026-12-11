@@ -27,6 +27,10 @@ Read `BUILD_SPEC.md` first. It is the source of truth; this file is how we work.
 ## Code
 - Backend: Python 3.12, uv, FastAPI, Pydantic v2, SQLAlchemy 2.0 async, Alembic. Layers:
   `channels/` (1) → `agent/` (2) → `core/` (3, the only DB writer) → `workers/` (4) → `integrations/` (5).
+- **Tenant data only through `tenant_session(tenant_id)`** (or the `tenant_db` dependency). Never set
+  `app.tenant_id` by hand, never use `admin_session` outside the admin console. Every new table with
+  `tenant_id` needs RLS in its migration; `test_rls_coverage.py` fails otherwise.
+- Migrations: expand/contract only, hand-check autogenerate output, keep `alembic check` clean.
 - Routers are thin; logic lives in `core/services/`. Pydantic I/O models in `core/schemas/`.
 - Logging: `app.observability.logging.get_logger`; bind `tenant_id`, `conversation_id`, `call_id`
   with `bind_context`. Never log raw PII; the redaction processor is a safety net, not a license.
@@ -39,4 +43,4 @@ Read `BUILD_SPEC.md` first. It is the source of truth; this file is how we work.
   Coverage gate 85% on `core/` and `agent/` (enforced from phase 2).
 
 ## Commands
-`make up` · `make test` · `make test-integration` · `make lint` · `make typecheck` · `make tf-validate` · `make openapi`
+`make up` · `make seed` · `make test` · `make test-integration` · `make lint` · `make typecheck` · `make tf-validate` · `make openapi`

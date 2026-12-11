@@ -16,6 +16,7 @@ dependencies = [
   "sentry-sdk[fastapi]>=2.19",
   "httpx>=0.28",
   "pyyaml>=6.0",
+  "jsonschema>=4.23",
 ]
 
 [dependency-groups]
@@ -26,6 +27,7 @@ dev = [
   "ruff>=0.8",
   "mypy>=1.13",
   "types-pyyaml>=6.0",
+  "types-jsonschema>=4.23",
 ]
 
 [build-system]

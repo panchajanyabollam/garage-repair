@@ -10,10 +10,7 @@ from app.observability.health import default_checks, run_checks
 from app.settings import Settings
 from app.workers.queue import Message, RedisStreamsQueue
 
-pytestmark = [
-    pytest.mark.integration,
-    pytest.mark.skipif(not os.getenv("DOORDESK_INTEGRATION"), reason="set DOORDESK_INTEGRATION=1"),
-]
+pytestmark = pytest.mark.integration
 
 
 async def test_postgres_and_redis_are_ready():

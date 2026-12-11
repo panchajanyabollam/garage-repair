@@ -4,7 +4,7 @@ COMPOSE := docker compose
 API_URL ?= http://localhost:8000
 WEB_URL ?= http://localhost:3000
 
-.PHONY: help setup up down logs ps smoke test test-backend test-frontend test-integration lint typecheck fmt \
+.PHONY: help setup up down logs ps smoke migrate seed test test-backend test-frontend test-integration lint typecheck fmt \
         tf-fmt tf-validate openapi tunnel clean
 
 help: ## list targets
@@ -45,9 +45,11 @@ test-backend:
 test-frontend:
 	cd frontend && pnpm -r test
 
-test-integration: ## backend tests against real Postgres/Redis (run `make up` first)
+test-integration: ## backend tests against real Postgres/Redis, incl. tenant isolation (run `make up` first)
 	cd backend && DOORDESK_INTEGRATION=1 \
-	  DATABASE_URL=postgresql+asyncpg://doordesk_app:doordesk_app@localhost:5432/doordesk \
+	  DATABASE_URL=postgresql+asyncpg://app_user:app_user@localhost:5432/doordesk \
+	  DATABASE_ADMIN_URL=postgresql+asyncpg://admin_user:admin_user@localhost:5432/doordesk \
+	  DATABASE_MIGRATOR_URL=postgresql+asyncpg://migrator:migrator@localhost:5432/doordesk \
 	  REDIS_URL=redis://localhost:6379/0 uv run pytest tests/integration -v
 
 lint: ## ruff + eslint
@@ -78,6 +80,12 @@ openapi: ## write docs/openapi.json from the app and regenerate the TS client
 tunnel: ## expose the local API for real Retell webhooks + LLM WebSocket (phase 4)
 	@command -v cloudflared >/dev/null || { echo "install cloudflared first"; exit 1; }
 	cloudflared tunnel --url $(API_URL)
+
+migrate: ## apply migrations to the running local database
+	$(COMPOSE) run --rm migrate alembic upgrade head
+
+seed: ## (re)load demo tenants: Acme Garage Doors (team), Solo Sam's Doors (solo)
+	$(COMPOSE) run --rm migrate python -m app.core.seed
 
 clean: ## stop the stack and delete local volumes
 	$(COMPOSE) down -v

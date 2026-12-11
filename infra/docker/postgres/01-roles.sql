@@ -1,9 +1,11 @@
--- Local only. The app connects as a non-superuser so Row-Level Security (phase 1) applies to it.
--- Migrations run as the owner role (`doordesk`, from POSTGRES_USER).
-CREATE ROLE doordesk_app LOGIN PASSWORD 'doordesk_app' NOSUPERUSER NOBYPASSRLS;
-GRANT CONNECT ON DATABASE doordesk TO doordesk_app;
-GRANT USAGE ON SCHEMA public TO doordesk_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE doordesk IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO doordesk_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE doordesk IN SCHEMA public
-  GRANT USAGE, SELECT ON SEQUENCES TO doordesk_app;
+-- Local/CI only (RDS roles are created by Terraform in phase 8). Runs as the bootstrap superuser.
+--   migrator   owns the schema and all tables; runs Alembic.
+--   app_user   the API and workers. Subject to Row-Level Security (NOBYPASSRLS).
+--   admin_user admin console only. BYPASSRLS; every use is written to audit_log.
+CREATE ROLE migrator LOGIN PASSWORD 'migrator' NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE app_user LOGIN PASSWORD 'app_user' NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE admin_user LOGIN PASSWORD 'admin_user' NOSUPERUSER BYPASSRLS;
+ALTER DATABASE doordesk OWNER TO migrator;
+\connect doordesk
+ALTER SCHEMA public OWNER TO migrator;
+GRANT USAGE ON SCHEMA public TO app_user, admin_user;

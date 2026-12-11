@@ -49,8 +49,12 @@ class Settings(BaseSettings):
     GIT_SHA: str = "dev"
 
     # --- data ---
-    DATABASE_URL: str = "postgresql+asyncpg://doordesk_app:doordesk_app@localhost:5432/doordesk"
-    DATABASE_ADMIN_URL: str = "postgresql+asyncpg://doordesk:doordesk@localhost:5432/doordesk"
+    PACKS_DIR: str = "packs"
+    # Three roles (spec 5.6): app_user (RLS applies), admin_user (BYPASSRLS, admin console, audited),
+    # migrator (owns tables, runs Alembic).
+    DATABASE_URL: str = "postgresql+asyncpg://app_user:app_user@localhost:5432/doordesk"
+    DATABASE_ADMIN_URL: str = "postgresql+asyncpg://admin_user:admin_user@localhost:5432/doordesk"
+    DATABASE_MIGRATOR_URL: str = "postgresql+asyncpg://migrator:migrator@localhost:5432/doordesk"
     REDIS_URL: str = "redis://localhost:6379/0"
     QUEUE_BACKEND: QueueBackend = QueueBackend.redis
     AWS_REGION: str = "us-east-1"

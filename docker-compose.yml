@@ -5,8 +5,9 @@ x-backend-env: &backend-env
   ENV: local
   LOG_LEVEL: INFO
   USE_FAKES: "true"
-  DATABASE_URL: postgresql+asyncpg://doordesk_app:doordesk_app@postgres:5432/doordesk
-  DATABASE_ADMIN_URL: postgresql+asyncpg://doordesk:doordesk@postgres:5432/doordesk
+  DATABASE_URL: postgresql+asyncpg://app_user:app_user@postgres:5432/doordesk
+  DATABASE_ADMIN_URL: postgresql+asyncpg://admin_user:admin_user@postgres:5432/doordesk
+  DATABASE_MIGRATOR_URL: postgresql+asyncpg://migrator:migrator@postgres:5432/doordesk
   REDIS_URL: redis://redis:6379/0
   QUEUE_BACKEND: redis
   AWS_ENDPOINT_URL: http://localstack:4566
@@ -20,15 +21,15 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: doordesk
-      POSTGRES_PASSWORD: doordesk
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
       POSTGRES_DB: doordesk
     ports: ["5432:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./infra/docker/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U doordesk -d doordesk"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d doordesk"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -59,6 +60,16 @@ services:
     image: axllent/mailpit:v1.21
     ports: ["1025:1025", "8025:8025"]
 
+  migrate:
+    # One-shot: apply migrations, then load the demo tenants (idempotent). Local only.
+    build:
+      context: ./backend
+      dockerfile: ../infra/docker/api.Dockerfile
+    command: ["sh", "-c", "alembic upgrade head && python -m app.core.seed"]
+    environment: *backend-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
   api:
     build:
       context: ./backend
@@ -66,7 +77,7 @@ services:
     environment: *backend-env
     ports: ["8000:8000"]
     depends_on:
-      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
   worker:

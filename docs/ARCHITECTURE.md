@@ -26,3 +26,12 @@ Data: Postgres 16 (RLS on every tenant table), Redis 7 (sessions, locks, rate li
 
 Every HTTP request gets a `trace_id` (from `x-request-id` or generated), echoed back and attached to
 every JSON log line.
+
+## Tenancy (phase 1)
+- Request -> tenant resolver chain -> `tenant_session(tenant_id)` -> transaction with
+  `app.tenant_id` set locally -> RLS policy `tenant_id = current_tenant_id()` on every tenant table.
+- Roles: `migrator` owns tables (Alembic), `app_user` runs the API and workers under RLS, `admin_user`
+  (BYPASSRLS) is for the admin console only and must audit.
+- Effective config: platform defaults (`backend/config/platform_defaults.yaml`) -> vertical pack
+  (`backend/packs/<key>/v<N>.yaml`, published to `vertical_packs`) -> business-shape preset
+  (`backend/config/business_shapes.yaml`) -> tenant overrides (`tenant_settings`). Hash = `config_version`.

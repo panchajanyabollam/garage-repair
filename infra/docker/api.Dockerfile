@@ -8,7 +8,9 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY app ./app
 COPY packs ./packs
+COPY config ./config
 COPY migrations ./migrations
+COPY alembic.ini ./
 RUN uv sync --frozen --no-dev && useradd --uid 10001 --no-create-home app
 USER app
 ARG GIT_SHA=dev

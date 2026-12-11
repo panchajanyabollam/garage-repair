@@ -20,12 +20,12 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: doordesk
-          POSTGRES_PASSWORD: doordesk
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
           POSTGRES_DB: doordesk
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U doordesk -d doordesk" --health-interval 3s --health-retries 20
+          --health-cmd "pg_isready -U postgres -d doordesk" --health-interval 3s --health-retries 20
       redis:
         image: redis:7-alpine
         ports: ["6379:6379"]
@@ -35,7 +35,9 @@ jobs:
         working-directory: backend
     env:
       DOORDESK_INTEGRATION: "1"
-      DATABASE_URL: postgresql+asyncpg://doordesk_app:doordesk_app@localhost:5432/doordesk
+      DATABASE_URL: postgresql+asyncpg://app_user:app_user@localhost:5432/doordesk
+      DATABASE_ADMIN_URL: postgresql+asyncpg://admin_user:admin_user@localhost:5432/doordesk
+      DATABASE_MIGRATOR_URL: postgresql+asyncpg://migrator:migrator@localhost:5432/doordesk
       REDIS_URL: redis://localhost:6379/0
     steps:
       - uses: actions/checkout@v4
@@ -46,10 +48,16 @@ jobs:
       - run: uv python install 3.12
       - run: uv sync --frozen
       - name: Create app DB role (same as local compose init)
-        run: PGPASSWORD=doordesk psql -h localhost -U doordesk -d doordesk -f ../infra/docker/postgres/01-roles.sql
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -d doordesk -f ../infra/docker/postgres/01-roles.sql
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy app
+      - name: Alembic migrations up, down, up, and no drift from models
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+          uv run alembic check
       - run: uv run pytest --cov=app --cov-report=term-missing:skip-covered
 
   frontend:

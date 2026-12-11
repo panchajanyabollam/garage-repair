@@ -14,6 +14,9 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 from app import __version__
+from app.core.api.v1 import tenants as tenants_api
+from app.core.auth.tenant_context import TenantResolver, dev_header_resolver, tenant_context_middleware
+from app.core.config.effective import ConfigCache, RedisConfigCache
 from app.observability.health import HealthCheck, default_checks, run_checks
 from app.observability.logging import bind_context, clear_context, configure_logging, get_logger
 from app.observability.sentry import init_sentry
@@ -23,7 +26,10 @@ log = get_logger(__name__)
 
 
 def create_app(
-    settings: Settings | None = None, health_checks: dict[str, HealthCheck] | None = None
+    settings: Settings | None = None,
+    health_checks: dict[str, HealthCheck] | None = None,
+    tenant_resolvers: list[TenantResolver] | None = None,
+    config_cache: ConfigCache | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.LOG_LEVEL, json=settings.LOG_JSON)
@@ -43,6 +49,13 @@ def create_app(
     )
     app.state.settings = settings
     app.state.health_checks = health_checks if health_checks is not None else default_checks(settings)
+    app.state.config_cache = (
+        config_cache if config_cache is not None else RedisConfigCache(settings.REDIS_URL)
+    )
+    resolvers = tenant_resolvers if tenant_resolvers is not None else [dev_header_resolver(settings)]
+
+    # Registered first = runs inside request_context, so tenant_id lands on the same log context.
+    app.middleware("http")(tenant_context_middleware(resolvers))
 
     @app.middleware("http")
     async def request_context(
@@ -80,4 +93,5 @@ def create_app(
         }
         return JSONResponse(body, status_code=200 if ok else 503)
 
+    app.include_router(tenants_api.router)
     return app

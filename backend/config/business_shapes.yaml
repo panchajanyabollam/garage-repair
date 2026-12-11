@@ -1,0 +1,20 @@
+# Layer 3 of the effective config (BUILD_SPEC 7.3): business-shape presets. Switching shape = changing settings.
+solo:
+  # Owner-operator: ring the owner, retry once, urgent SMS; one calendar with travel buffers;
+  # SMS + email summaries; combined mobile view.
+  settings:
+    scheduling: {crew_capacity: 1}
+  policies:
+    transfer_policy: {ring_sequence: [owner], ring_timeout_s: 20, retries: 1, fallback: urgent_sms}
+    notify_policy: {call_summary: [email, sms], urgent: [sms, push], recipients: [owner]}
+    calendar_policy: {source: builtin, travel_buffer_min: 30, per_technician_calendars: false}
+    view_policy: {layout: combined_mobile}
+team:
+  # Crews + office: on-call rota, then owner, then urgent callback; per-tech calendars;
+  # email summaries + SMS for urgent; separate office and technician views.
+  settings: {}
+  policies:
+    transfer_policy: {ring_sequence: [oncall, owner], ring_timeout_s: 20, retries: 1, fallback: urgent_callback}
+    notify_policy: {call_summary: [email], urgent: [sms, push], recipients: [owner, oncall, office]}
+    calendar_policy: {source: builtin, travel_buffer_min: 0, per_technician_calendars: true}
+    view_policy: {layout: office_and_tech}

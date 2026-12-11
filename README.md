@@ -28,9 +28,17 @@ make down      # stop (make clean also deletes the database volume)
 | API | http://localhost:8000 (`/healthz`, `/readyz`, `/docs`) |
 | Web | http://localhost:3000 (`/api/health`) |
 | Mailpit (captured email) | http://localhost:8025 |
-| Postgres | `localhost:5432` (owner `doordesk`, app role `doordesk_app`) |
+| Postgres | `localhost:5432` db `doordesk`; roles `migrator`, `app_user` (RLS), `admin_user` |
 | Redis | `localhost:6379` |
 | LocalStack (S3, SQS) | http://localhost:4566 |
+
+`make up` also applies migrations and seeds two demo tenants: **Acme Garage Doors** (team,
+`3a3d5364-8791-51d0-8bf7-4b764661fb93`) and **Solo Sam's Doors** (solo, `164aaea5-ebf9-58b7-8053-8edccaf8daa0`).
+Locally, pick a tenant with the `X-Tenant-ID` header:
+
+```bash
+curl -H "X-Tenant-ID: 3a3d5364-8791-51d0-8bf7-4b764661fb93" localhost:8000/v1/config/effective
+```
 
 Everything runs with fakes (`USE_FAKES=true`): no paid account is needed for local dev or tests.
 

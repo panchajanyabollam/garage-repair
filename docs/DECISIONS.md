@@ -34,3 +34,12 @@
 | 2026-12-11 | 0 | pnpm hoists `*eslint*` publicly (`pnpm-workspace.yaml`). | `eslint-config-next` resolves plugins from the project root. |
 | 2026-12-11 | 0 | Trivy runs report-only in phase 0; becomes blocking (CRITICAL) in phase 8. | Avoid red CI from upstream CVEs before there is anything to deploy. |
 | 2026-12-11 | 0 | Log redaction masks phone numbers and emails in all string fields except `*_id` keys. | PII rule (spec 17); ids can contain digit runs. |
+| 2026-12-11 | 1 | DB roles named per spec 5.6: `migrator`, `app_user`, `admin_user` (phase 0's `doordesk_app` renamed). New env `DATABASE_MIGRATOR_URL`. | Spec. |
+| 2026-12-11 | 1 | `tenants` pins its pack by `vertical_pack_key` + `pack_version` instead of a `vertical_pack_id` FK. | Pinning is by key/version; the published definition is looked up in `vertical_packs`. |
+| 2026-12-11 | 1 | `current_tenant_id()` = `NULLIF(current_setting('app.tenant_id', true), '')::uuid`; tenant is set with `set_config(..., true)` (transaction-local, same as SET LOCAL but parameterizable). | No tenant set -> zero rows, never an error path that leaks. |
+| 2026-12-11 | 1 | Native monthly partitions + DEFAULT partition, created by `ensure_monthly_partitions()`, instead of pg_partman. | pg_partman isn't in the stock image; revisit on RDS (phase 8). |
+| 2026-12-11 | 1 | `processed_messages` and `webhook_receipts` are platform tables (no tenant_id, no RLS). | Both are written before/independent of tenant resolution. |
+| 2026-12-11 | 1 | `audit_log.tenant_id` is nullable (platform actions); RLS shows a tenant only its own rows; app_user may only SELECT/INSERT it. | Append-only audit. |
+| 2026-12-11 | 1 | Business-shape presets and platform defaults are YAML in `backend/config/`; tenant pack overrides limited to greeting, persona, faq, catalog, follow-up/review templates, report labels. | Shape is data (spec 7.3); trade logic stays in the pack. |
+| 2026-12-11 | 1 | Phase 1 tenant resolution is an `X-Tenant-ID` header, enabled only when ENV is local/test. | Real resolvers (Clerk, service tokens, dialled number) come with phases 2, 4, 6. |
+| 2026-12-11 | 1 | Demo tenant ids are uuid5 of their slug. | Idempotent seed under RLS. |
