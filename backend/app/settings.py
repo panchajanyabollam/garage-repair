@@ -145,6 +145,14 @@ class Settings(BaseSettings):
     def is_deployed(self) -> bool:
         return self.ENV in (Env.staging, Env.production)
 
+    @model_validator(mode="before")
+    @classmethod
+    def _blank_is_unset(cls, data: object) -> object:
+        """An empty env var (e.g. a CI secret that isn't defined) means "not configured", not a key of ""."""
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if not (isinstance(v, str) and v == "")}
+        return data
+
     @model_validator(mode="after")
     def _no_dev_secrets_when_deployed(self) -> Settings:
         if self.is_deployed and self.SERVICE_TOKEN_SECRET.get_secret_value() == _DEV_SERVICE_TOKEN_SECRET:
