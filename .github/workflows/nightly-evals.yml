@@ -11,12 +11,17 @@ on:
         default: "1"
   schedule:
     - cron: "0 7 * * *"
+  # Before this file is on the default branch, workflow_dispatch can't be used: a push whose commit
+  # message contains [run-evals] runs the eval on that commit instead.
+  push:
+    branches-ignore: [main]
 
 permissions:
   contents: read
 
 jobs:
   evals:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[run-evals]')
     runs-on: ubuntu-latest
     services:
       postgres:
