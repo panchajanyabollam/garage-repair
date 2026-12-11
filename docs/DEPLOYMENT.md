@@ -36,7 +36,7 @@ Pipeline (`.github/workflows/deploy.yml`, called by `deploy-staging.yml` / `depl
    running image isn't the new SHA.
 6. Smoke test: `/healthz`, `/readyz`, `/login` through CloudFront.
 
-- Staging: run "Deploy staging" by hand, or push a commit whose message contains `[deploy-staging]`.
+- Staging: run "Deploy staging" by hand, or push a commit whose message starts with `[deploy-staging]`.
 - Production: "Deploy production" (manual). Add required reviewers to the GitHub environment
   `production` so it waits for approval.
 

@@ -1,6 +1,7 @@
 name: Deploy staging
 
-# Run by hand, or by a push whose commit message contains [deploy-staging] (later: every merge to main).
+# Run by hand, or by a push whose commit message STARTS with [deploy-staging] (a mention elsewhere in a
+# message does not deploy). Later: every merge to main.
 on:
   workflow_dispatch:
   push:
@@ -11,7 +12,7 @@ permissions:
 
 jobs:
   staging:
-    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[deploy-staging]')
+    if: github.event_name != 'push' || startsWith(github.event.head_commit.message, '[deploy-staging]')
     uses: ./.github/workflows/deploy.yml
     with:
       environment: staging
