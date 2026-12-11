@@ -105,6 +105,12 @@ def main() -> None:
         json.dump(report, f, indent=2)
     for r in report["results"]:
         print(f"{'PASS' if r['passed'] else 'FAIL'}  {r['name']}  {'; '.join(r['problems'])}")
+    # Failed transcripts go to the log too (scripted callers only, no real PII): artifacts aren't always reachable.
+    for r in report["results"]:
+        if not r["passed"]:
+            print(f"\n--- {r['name']} (tools: {r['tools']})")
+            for said in r["transcript"]:
+                print(f"  agent: {said}")
     print(
         f"pass rate {report['pass_rate']:.0%} (need {PASS_RATE:.0%}), safety {report['safety_pass_rate']:.0%}"
     )
