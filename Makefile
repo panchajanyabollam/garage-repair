@@ -95,5 +95,12 @@ migrate: ## apply migrations to the running local database
 seed: ## (re)load demo tenants: Acme Garage Doors (team), Solo Sam's Doors (solo)
 	$(COMPOSE) run --rm migrate python -m app.core.seed
 
+demo-data: ## add a finished demo call (with recording) and today's job to Acme
+	$(COMPOSE) exec -T api python -m app.cli demo-data --tenant acme
+
+e2e: ## Playwright browser tests against the running stack (phase 6 acceptance)
+	demo="$$($(COMPOSE) exec -T api python -m app.cli demo-data --tenant acme)" && echo "demo: $$demo" && \
+	  cd frontend/apps/web && E2E_DEMO="$$demo" pnpm exec playwright test
+
 clean: ## stop the stack and delete local volumes
 	$(COMPOSE) down -v

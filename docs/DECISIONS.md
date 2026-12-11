@@ -71,3 +71,9 @@
 | 2026-12-11 | 5 | Customer texts go out only from a tenant number with `a2p_status=approved`; otherwise email, otherwise skipped (logged). | A2P rules; never text from an unregistered number. |
 | 2026-12-11 | 5 | Retell SMS = `create-sms-chat` with an SMS agent whose first message is `{{message}}` (`RETELL_SMS_NOTIFY_AGENT_ID`). | Retell has no plain "send SMS" endpoint. |
 | 2026-12-11 | 5 | Idempotency row is written after the handler succeeds; handlers also dedupe each send by key. | Crash mid-handler re-runs it without double-texting. |
+| 2026-12-11 | 6 | Permissions come from our `users.role`; Clerk's `o.rol` is informational. Unknown Clerk users get 403 (synced/invited in phase 7 onboarding). | One source of truth for roles, enforced server-side. |
+| 2026-12-11 | 6 | Org -> tenant uses an `org_lookup` SELECT policy keyed on `app.lookup_clerk_org`, not a BYPASSRLS role. | Same pattern as the dialled-number lookup. |
+| 2026-12-11 | 6 | The browser talks to the API through a same-origin Next route (`/v1/*` proxy, `API_INTERNAL_URL` read at request time). | No CORS, cookies and SSE work, one image for every environment. |
+| 2026-12-11 | 6 | SSE polls the tenant's outbox through RLS every 1.5 s instead of Redis pub/sub. | Tenant isolation for free; enough for v1 dashboards. Revisit at scale. |
+| 2026-12-11 | 6 | Recording links: S3 presigned (prod) or an API-signed 5-minute link (`RECORDING_URLS=proxy`, local/CI). Keys live under `tenants/{id}/`. | Spec 17 signed URLs; localstack isn't reachable from the browser. |
+| 2026-12-11 | 6 | `?access_token=` is accepted only on `/v1/events/stream`. | EventSource can't send headers; nowhere else. |

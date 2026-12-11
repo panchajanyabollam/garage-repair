@@ -17,6 +17,7 @@ x-backend-env: &backend-env
   S3_BUCKET: doordesk-local
   SMTP_URL: smtp://mailpit:1025
   EMAIL_BACKEND: smtp
+  RECORDING_URLS: proxy  # the browser can't reach localstack's hostname; the API serves signed links
 
 services:
   postgres:
@@ -107,6 +108,7 @@ services:
       dockerfile: ../infra/docker/web.Dockerfile
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:8000
+      API_INTERNAL_URL: http://api:8000  # /v1/* is proxied here (same origin for the browser)
     ports: ["3000:3000"]
     depends_on: [api]
 

@@ -14,7 +14,7 @@ From BUILD_SPEC section 21. Tick them off as they are done. The build continues 
 - [ ] AWS accounts (staging, production)
 - [ ] Generate a strong `SERVICE_TOKEN_SECRET` per environment (Secrets Manager) and plan rotation; the dev default must never reach staging/prod
 - [ ] Domain + DNS
-- [ ] Clerk application (phase 6)
+- [ ] Clerk application (phase 6): enable Organizations; set `CLERK_ISSUER` (Frontend API URL), `CLERK_JWKS_URL` (or `CLERK_JWT_KEY`), `CLERK_AUTHORIZED_PARTIES`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`; then wire the Clerk sign-in UI
 - [ ] Stripe account + products/prices (phase 7)
 - [ ] Postmark server + sender domain with DKIM/SPF (phase 5): set `POSTMARK_SERVER_TOKEN`, `EMAIL_FROM`
 - [ ] Staff-alert SMS: decide `STAFF_SMS_PROVIDER` (aws|retell|none). AWS needs a toll-free/10DLC origination number (`AWS_SMS_ORIGINATION_NUMBER`)

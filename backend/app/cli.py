@@ -116,6 +116,82 @@ async def send_reminders(args: argparse.Namespace) -> None:
     print(f"sent {await send_due_reminders(deps(), limit=args.limit)} due reminders")
 
 
+async def demo_data(args: argparse.Namespace) -> None:
+    """A finished demo call (summary, transcript, recording) and today's booked job, for dashboards and
+    the browser tests. Prints the ids as JSON."""
+    import io
+    import json
+    import wave
+    from datetime import UTC, datetime, timedelta
+
+    from app.core.db.session import tenant_session
+    from app.core.models import Call, Contact, Job, Tenant
+    from app.core.services.dashboard import day_bounds
+    from app.integrations.storage.blobs import build_blob_store
+
+    settings = get_settings()
+    tid = resolve_tenant(args.tenant)
+    tag = uuid.uuid4().hex[:6]
+    name = f"Pat Demo-{tag}"
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:  # one second of silence: a real, playable WAV
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"\x00\x00" * 8000)
+    now = datetime.now(UTC)
+    async with tenant_session(tid) as db:
+        tenant = await db.get(Tenant, tid)
+        if tenant is None:
+            raise SystemExit("tenant not seeded; run `make seed`")
+        start = max(now + timedelta(hours=1), day_bounds(now, tenant.timezone)[0])
+        end_of_day = day_bounds(now, tenant.timezone)[1]
+        if start + timedelta(hours=2) > end_of_day:
+            start = end_of_day - timedelta(hours=2)
+        contact = Contact(tenant_id=tid, name=name, phones=["+15550009999"], language="en")
+        db.add(contact)
+        await db.flush()
+        call = Call(
+            tenant_id=tid,
+            provider_call_id=f"demo_{tag}",
+            direction="inbound",
+            from_e164="+15550009999",
+            to_e164="+13125550000",
+            started_at=now - timedelta(minutes=5),
+            ended_at=now - timedelta(minutes=3),
+            duration_s=120,
+            language="en",
+            triage_level="routine",
+            outcome="booked",
+            contact_id=contact.id,
+            summary=f"Booked: {name}. Opener repair today. Caller mentioned a side gate code.",
+            transcript=[
+                {"role": "agent", "content": f"Thanks for calling {tenant.name}, how can I help?"},
+                {"role": "user", "content": "My garage door opener stopped working."},
+                {"role": "agent", "content": "I can get a technician out today. You're all set."},
+            ],
+        )
+        db.add(call)
+        job = Job(
+            tenant_id=tid,
+            contact_id=contact.id,
+            job_type="opener_repair",
+            urgency="routine",
+            status="scheduled",
+            address={"line1": "12 Oak St", "city": "Springfield", "state": "IL", "zip": "62701"},
+            window_start=start,
+            window_end=start + timedelta(hours=2),
+            source="call",
+            estimated_value_cents=25_000,
+        )
+        db.add(job)
+        await db.flush()
+        key = call.recording_s3_key = f"tenants/{tid}/recordings/{call.id}.wav"
+        ids = {"call_id": str(call.id), "job_id": str(job.id), "customer": name, "tenant_id": str(tid)}
+    await build_blob_store(settings).put(key, buf.getvalue(), "audio/wav")
+    print(json.dumps(ids))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -133,6 +209,8 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("retell-check", help="validate our Retell API calls against the real API (no number)")
     p.add_argument("--tenant", default="acme")
     p.add_argument("--delete-llm", action="append", help="Retell LLM id left behind by an earlier run")
+    p = sub.add_parser("demo-data", help="add a finished demo call and today's job (dashboards, e2e)")
+    p.add_argument("--tenant", default="acme")
     p = sub.add_parser("send-reminders", help="send appointment reminders that are due now")
     p.add_argument("--limit", type=int, default=200)
     args = parser.parse_args(argv)
@@ -144,6 +222,8 @@ def main(argv: list[str] | None = None) -> None:
         asyncio.run(retell_reconcile(args))
     elif args.command == "retell-check":
         asyncio.run(retell_check(args))
+    elif args.command == "demo-data":
+        asyncio.run(demo_data(args))
     elif args.command == "send-reminders":
         asyncio.run(send_reminders(args))
 

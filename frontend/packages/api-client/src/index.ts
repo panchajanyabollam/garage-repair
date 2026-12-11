@@ -1,7 +1,8 @@
 import createClient from "openapi-fetch";
-import type { paths } from "./schema";
+import type { components, paths } from "./schema";
 
-export type { paths };
+export type { components, paths };
+export type Schemas = components["schemas"];
 
 export function createApiClient(baseUrl: string, getToken?: () => Promise<string | null>) {
   const client = createClient<paths>({ baseUrl });
@@ -16,3 +17,5 @@ export function createApiClient(baseUrl: string, getToken?: () => Promise<string
   }
   return client;
 }
+
+export type ApiClient = ReturnType<typeof createApiClient>;

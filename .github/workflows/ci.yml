@@ -99,7 +99,7 @@ jobs:
       - run: make tf-validate
 
   stack:
-    name: Docker Compose stack (make up + health)
+    name: Docker Compose stack (make up + health + browser tests)
     runs-on: ubuntu-latest
     needs: [backend, frontend]
     steps:
@@ -108,6 +108,24 @@ jobs:
       - run: make up
       - name: Integration tests against the running stack
         run: make test-integration
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Browser tests (Playwright, dashboards + tech app)
+        run: |
+          (cd frontend && pnpm install --frozen-lockfile && pnpm --filter @doordesk/web exec playwright install --with-deps chromium)
+          make e2e
+      - name: Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/apps/web/playwright-report
       - name: Logs on failure
         if: failure()
         run: docker compose logs --no-color --tail=200

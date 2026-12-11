@@ -1,5 +1,36 @@
 # Progress
 
+## Phase 6: Dashboards v1 + auth (2026-12-11)
+
+**Built**
+- Sign-in: Clerk session tokens verified per Clerk's manual JWT guide (RS256 via JWKS or PEM key, `iss`,
+  `azp` against allowed origins, `sts != pending`; bearer header or `__session` cookie). Active org (`o.id`)
+  -> tenant through a narrow `org_lookup` RLS policy (migration 0005); user -> `users.clerk_user_id`; our
+  `users.role` is the permission source. Dev login (`/login`, demo users) for local and CI only.
+- Roles enforced by the API: owner/office for the dashboard routers, owner-only billing and team edits,
+  technicians only on `/v1/tech/*` (and only their own jobs); service tokens keep agent/worker access.
+- API: `/v1/me`, `/v1/home`, signed 5-minute recording links (S3 presign, or API-signed proxy links where
+  the browser can't reach S3), `/v1/billing`, `/v1/tech/jobs|oncall|transfers`, `/v1/events/stream` (SSE,
+  RLS-scoped outbox poll), `job.updated` events, per-tenant S3 prefixes for recordings.
+- Web (Next.js, TanStack Query, typed api-client, same-origin `/v1` proxy): owner/office dashboard (home,
+  calls list + detail with audio/transcript/summary, job sheet with edit/assign, callbacks, contacts,
+  settings incl. on-call and team, billing), technician PWA (`/tech`: today's jobs, map link, en route ->
+  in progress -> completed with invoice amount, on-call switch, recent transfers), live refresh via SSE,
+  EN/ES strings by user locale.
+- Demo seed: technician logins for Dave and Rosa (Acme) and Sam (solo); `make demo-data` adds a finished
+  call with recording and today's job.
+
+**Acceptance**
+- Playwright (`make e2e`, runs in CI on the compose stack): owner logs in, sees the call with playable
+  audio + transcript + summary, edits the job and assigns Dave; Dave sees it on `/tech` (phone viewport)
+  and completes it with an invoice amount; office user can't see billing (UI and API); Solo Sam's sees
+  nothing of Acme. Passed locally against the full `make up` stack.
+- API tests: Clerk token checks (bad azp/iss/exp/pending/forged), unknown org/user, roles, tech scoping,
+  signed links, tenant B isolation for users, SSE. Full suite 228 passed, coverage 93% on core + agent.
+- **Not yet:** "deploy to staging and demo the full inbound-call loop" needs the AWS staging stack
+  (phase 8) and a Clerk instance (`docs/HUMAN_TODO.md`). The web app's Clerk sign-in UI is wired when
+  Clerk keys exist; until then dev login is the only sign-in (never enabled in staging/production).
+
 ## Phase 5: Post-call pipeline (2026-12-11)
 
 **Built**

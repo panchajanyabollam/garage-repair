@@ -31,3 +31,5 @@ coverage/
 .DS_Store
 .vllm/
 *.db
+playwright-report/
+test-results/
