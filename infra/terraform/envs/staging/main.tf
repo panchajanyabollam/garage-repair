@@ -1,8 +1,6 @@
-# Environment: staging. Phase 0 skeleton: modules are wired with no resources yet (phase 8 fills them in).
-
+# Environment: staging. Everything lives in modules/stack; this file only sizes it.
 provider "aws" {
   region = var.aws_region
-
   default_tags {
     tags = {
       Project     = "doordesk"
@@ -12,56 +10,38 @@ provider "aws" {
   }
 }
 
-locals {
-  environment = "staging"
+module "stack" {
+  source       = "../../modules/stack"
+  environment  = "staging"
+  region       = var.aws_region
+  image_tag    = var.image_tag
+  email_from   = var.email_from
+  ses_identity = var.ses_identity
+  alarm_emails = var.alarm_emails
+  # low cost: one small task each, no NAT, no WAF, single-AZ data, demo companies seeded
+  seed_demo          = true
+  retell_buy_numbers = var.retell_buy_numbers
 }
 
-module "network" {
-  source      = "../../modules/network"
-  environment = local.environment
+output "url" {
+  value = module.stack.url
 }
 
-module "rds" {
-  source      = "../../modules/rds"
-  environment = local.environment
+# Separate outputs so a targeted apply (deploy workflow: ECR first, then the migrate task) can read them.
+output "ecr" {
+  value = module.stack.ecr_repositories
 }
 
-module "redis" {
-  source      = "../../modules/redis"
-  environment = local.environment
+output "migrate" {
+  value = {
+    cluster              = module.stack.cluster
+    task_definition      = module.stack.migrate_task_definition
+    subnets              = module.stack.task_subnets
+    security_group       = module.stack.task_security_group
+    external_secret_name = module.stack.external_secret_name
+  }
 }
 
-module "s3" {
-  source      = "../../modules/s3"
-  environment = local.environment
-}
-
-module "secrets" {
-  source      = "../../modules/secrets"
-  environment = local.environment
-}
-
-module "alb" {
-  source      = "../../modules/alb"
-  environment = local.environment
-}
-
-module "cdn" {
-  source      = "../../modules/cdn"
-  environment = local.environment
-}
-
-module "api" {
-  source      = "../../modules/ecs_service"
-  environment = local.environment
-}
-
-module "web" {
-  source      = "../../modules/ecs_service"
-  environment = local.environment
-}
-
-module "queues" {
-  source      = "../../modules/sqs_queue"
-  environment = local.environment
+output "services" {
+  value = module.stack.services
 }

@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+asyncpg://app_user:app_user@localhost:5432/doordesk"
     DATABASE_ADMIN_URL: str = "postgresql+asyncpg://admin_user:admin_user@localhost:5432/doordesk"
     DATABASE_MIGRATOR_URL: str = "postgresql+asyncpg://migrator:migrator@localhost:5432/doordesk"
+    # Managed Postgres master user (RDS): only `app.cli db-bootstrap` uses it, to create the three roles.
+    DATABASE_MASTER_URL: SecretStr | None = None
     REDIS_URL: str = "redis://localhost:6379/0"
     QUEUE_BACKEND: QueueBackend = QueueBackend.redis
     AWS_REGION: str = "us-east-1"

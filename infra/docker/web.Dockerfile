@@ -11,7 +11,9 @@ RUN pnpm install --frozen-lockfile
 FROM deps AS build
 COPY . .
 ARG NEXT_PUBLIC_API_URL=http://localhost:8000
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_TELEMETRY_DISABLED=1
+# The Clerk publishable key is public and is baked into the browser bundle (empty: dev login build).
+ARG CLERK_PUBLISHABLE_KEY=""
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_TELEMETRY_DISABLED=1 CLERK_PUBLISHABLE_KEY=$CLERK_PUBLISHABLE_KEY
 RUN pnpm --filter @doordesk/web build
 
 FROM node:22-alpine AS run

@@ -1,16 +1,26 @@
-variable "project" {
-  description = "Project slug used in resource names."
-  type        = string
-  default     = "doordesk"
+variable "name" {
+  type = string
 }
 
-variable "environment" {
-  description = "staging or production."
-  type        = string
+variable "subnet_ids" {
+  type = list(string)
 }
 
-variable "tags" {
-  description = "Extra tags for every resource."
-  type        = map(string)
-  default     = {}
+variable "security_group_ids" {
+  type = list(string)
+}
+
+variable "node_type" {
+  type    = string
+  default = "cache.t4g.micro"
+}
+
+variable "replicas" {
+  type    = number
+  default = 0
+}
+
+variable "snapshot_days" {
+  type    = number
+  default = 1
 }

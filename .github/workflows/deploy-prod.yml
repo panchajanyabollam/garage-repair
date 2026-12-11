@@ -1,7 +1,7 @@
 name: Deploy production
 
-# Phase 0 skeleton. Phase 8 wires: manual approval (GitHub environment "production")
-# -> migrate -> rolling deploy -> smoke -> auto rollback on failed health/smoke.
+# Production deploys only through this pipeline. The job runs in the GitHub environment "production":
+# add required reviewers there (Settings > Environments) so every deploy waits for an approval.
 on:
   workflow_dispatch:
 
@@ -9,9 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    environment: production
-    steps:
-      - name: Deploy (phase 8)
-        run: echo "Not wired yet. See docs/DEPLOYMENT.md."
+  production:
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+    secrets: inherit

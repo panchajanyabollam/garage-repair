@@ -1,16 +1,21 @@
-variable "project" {
-  description = "Project slug used in resource names."
-  type        = string
-  default     = "doordesk"
+variable "name" {
+  type = string
 }
 
-variable "environment" {
-  description = "staging or production."
-  type        = string
+variable "vpc_id" {
+  type = string
 }
 
-variable "tags" {
-  description = "Extra tags for every resource."
-  type        = map(string)
-  default     = {}
+variable "subnet_ids" {
+  type = list(string)
+}
+
+variable "origin_secret" {
+  type      = string
+  sensitive = true
+}
+
+variable "deletion_protection" {
+  type    = bool
+  default = false
 }

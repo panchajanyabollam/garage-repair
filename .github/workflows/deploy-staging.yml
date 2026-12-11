@@ -1,22 +1,18 @@
 name: Deploy staging
 
-# Phase 0 skeleton. Phase 8 wires: build + push images to ECR -> run migrations (one-off ECS task)
-# -> deploy staging -> smoke tests. Until then this only builds the images.
+# Run by hand, or by a push whose commit message contains [deploy-staging] (later: every merge to main).
 on:
   workflow_dispatch:
+  push:
+    branches-ignore: [main]
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build images
-        run: |
-          docker build -f infra/docker/api.Dockerfile --build-arg GIT_SHA=${{ github.sha }} -t doordesk-api backend
-          docker build -f infra/docker/worker.Dockerfile --build-arg GIT_SHA=${{ github.sha }} -t doordesk-worker backend
-          docker build -f infra/docker/web.Dockerfile --build-arg GIT_SHA=${{ github.sha }} -t doordesk-web frontend
-      - name: Deploy (phase 8)
-        run: echo "Not wired yet. See docs/DEPLOYMENT.md."
+  staging:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[deploy-staging]')
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+    secrets: inherit

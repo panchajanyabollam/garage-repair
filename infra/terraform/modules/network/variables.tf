@@ -1,16 +1,17 @@
 variable "project" {
-  description = "Project slug used in resource names."
-  type        = string
-  default     = "doordesk"
+  type    = string
+  default = "doordesk"
 }
 
 variable "environment" {
-  description = "staging or production."
-  type        = string
+  type = string
 }
 
-variable "tags" {
-  description = "Extra tags for every resource."
-  type        = map(string)
-  default     = {}
+variable "region" {
+  type = string
+}
+
+variable "cidr" {
+  type    = string
+  default = "10.40.0.0/16"
 }

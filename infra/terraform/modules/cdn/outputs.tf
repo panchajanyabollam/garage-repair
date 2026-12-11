@@ -1,9 +1,7 @@
-output "name" {
-  description = "Base name for this module's resources."
-  value       = local.name
+output "domain_name" {
+  value = aws_cloudfront_distribution.this.domain_name
 }
 
-output "tags" {
-  description = "Tags applied to this module's resources."
-  value       = local.tags
+output "id" {
+  value = aws_cloudfront_distribution.this.id
 }

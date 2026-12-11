@@ -1,9 +1,15 @@
-output "name" {
-  description = "Base name for this module's resources."
-  value       = local.name
+output "infra_arn" {
+  value = aws_secretsmanager_secret.infra.arn
 }
 
-output "tags" {
-  description = "Tags applied to this module's resources."
-  value       = local.tags
+output "external_arn" {
+  value = aws_secretsmanager_secret.external.arn
+}
+
+output "external_name" {
+  value = aws_secretsmanager_secret.external.name
+}
+
+output "infra_keys" {
+  value = keys(local.infra)
 }

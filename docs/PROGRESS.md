@@ -1,5 +1,19 @@
 # Progress
 
+## Phase 8: Production hardening + environments (in progress, 2026-12-11)
+
+**Built**
+- Terraform `modules/stack` for staging and production (see docs/DEPLOYMENT.md): VPC without NAT,
+  RDS Postgres 16 (PITR backups), ElastiCache Redis (TLS), S3 recordings (KMS, retention), Secrets
+  Manager, ALB restricted to CloudFront, CloudFront HTTPS/WSS without a domain, optional WAF, ECS Fargate
+  api/web/worker with circuit-breaker rollback, Cloud Map for web -> api, migrate task, EventBridge
+  Scheduler jobs, CloudWatch alarms (log-event and metric) to SNS, SES sender identity.
+- Deploy pipeline (`deploy.yml`, staging + production with approval), `app.cli db-bootstrap` (roles on
+  RDS from the master user), worker `all` mode (relay + every queue in one task), seed `--platform-only`.
+- Runbook: fallback-agent drill, failed deploy, point-in-time restore.
+
+**Not yet:** first real deploy (waits on the AWS repo secrets), alarm chaos test, restore drill record.
+
 ## Phase 7: Onboarding, provisioning, billing (2026-12-11)
 
 **Built**

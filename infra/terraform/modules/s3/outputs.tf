@@ -1,9 +1,7 @@
-output "name" {
-  description = "Base name for this module's resources."
-  value       = local.name
+output "bucket" {
+  value = aws_s3_bucket.this.bucket
 }
 
-output "tags" {
-  description = "Tags applied to this module's resources."
-  value       = local.tags
+output "arn" {
+  value = aws_s3_bucket.this.arn
 }

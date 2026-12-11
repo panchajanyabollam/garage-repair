@@ -1,9 +1,8 @@
-output "name" {
-  description = "Base name for this module's resources."
-  value       = local.name
+# TLS in transit: clients use rediss://
+output "url" {
+  value = "rediss://${aws_elasticache_replication_group.this.primary_endpoint_address}:6379/0"
 }
 
-output "tags" {
-  description = "Tags applied to this module's resources."
-  value       = local.tags
+output "id" {
+  value = aws_elasticache_replication_group.this.id
 }

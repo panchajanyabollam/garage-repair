@@ -1,9 +1,15 @@
-output "name" {
-  description = "Base name for this module's resources."
-  value       = local.name
+output "address" {
+  value = aws_db_instance.this.address
 }
 
-output "tags" {
-  description = "Tags applied to this module's resources."
-  value       = local.tags
+output "port" {
+  value = aws_db_instance.this.port
+}
+
+output "identifier" {
+  value = aws_db_instance.this.identifier
+}
+
+output "master_username" {
+  value = aws_db_instance.this.username
 }

@@ -1,8 +1,23 @@
-# Module: redis
-# ElastiCache Redis 7 (cache, locks, rate limits), encryption in transit and at rest.
-# Phase 0 skeleton: inputs and outputs are wired; resources arrive in phase 8 (production hardening).
+# Module: redis. ElastiCache Redis (queues via Redis Streams, voice session state, slot holds, config cache).
+resource "aws_elasticache_subnet_group" "this" {
+  name       = "${var.name}-redis"
+  subnet_ids = var.subnet_ids
+}
 
-locals {
-  name = "${var.project}-${var.environment}-redis"
-  tags = merge(var.tags, { Module = "redis" })
+resource "aws_elasticache_replication_group" "this" {
+  replication_group_id       = "${var.name}-redis"
+  description                = "${var.name} queues and session state"
+  engine                     = "redis"
+  engine_version             = "7.1"
+  node_type                  = var.node_type
+  num_cache_clusters         = var.replicas + 1
+  automatic_failover_enabled = var.replicas > 0
+  multi_az_enabled           = var.replicas > 0
+  port                       = 6379
+  subnet_group_name          = aws_elasticache_subnet_group.this.name
+  security_group_ids         = var.security_group_ids
+  at_rest_encryption_enabled = true
+  transit_encryption_enabled = true
+  snapshot_retention_limit   = var.snapshot_days
+  apply_immediately          = true
 }

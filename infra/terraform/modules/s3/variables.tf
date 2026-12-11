@@ -1,16 +1,13 @@
-variable "project" {
-  description = "Project slug used in resource names."
-  type        = string
-  default     = "doordesk"
+variable "bucket_name" {
+  type = string
 }
 
-variable "environment" {
-  description = "staging or production."
-  type        = string
+variable "retention_days" {
+  type    = number
+  default = 365
 }
 
-variable "tags" {
-  description = "Extra tags for every resource."
-  type        = map(string)
-  default     = {}
+variable "force_destroy" {
+  type    = bool
+  default = false
 }

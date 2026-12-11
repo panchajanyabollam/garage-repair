@@ -87,3 +87,9 @@
 | 2026-12-11 | 7 | Wizard keeps team, hours, calendar on the existing Settings pages; the wizard covers company, plan, number + forwarding, test call, checklist. | Smaller first version; same data either way. |
 | 2026-12-11 | 7 | Transactional email moves from Postmark to AWS SES (`SesEmail`, SES v2 SendEmail); Postmark stays as an option. Default when not on fakes: `ses`. | Postmark refused the account without a domain; AWS is already the platform. |
 | 2026-12-11 | 7 | Billing stays on the Stripe stand-in until a Stripe account is possible (India invite-only). | Nothing else depends on real billing; the adapter is unchanged. |
+| 2026-12-11 | 8 | Queues stay on Redis Streams (ElastiCache) instead of SQS. | Already built and tested; one fewer service. |
+| 2026-12-11 | 8 | No NAT gateway: Fargate tasks in public subnets with public IPs, locked down by security groups; data stores in isolated subnets. | Saves ~$32/month per NAT; same isolation for data. |
+| 2026-12-11 | 8 | CloudFront in front of the ALB for HTTPS/WSS on *.cloudfront.net; ALB accepts only CloudFront (prefix list + secret header). | No domain yet; Retell needs public wss/https URLs. |
+| 2026-12-11 | 8 | Staging runs every worker queue plus the outbox relay in one task (`main_worker all`). | Cost; production can split later. |
+| 2026-12-11 | 8 | DB roles on RDS are created by `app.cli db-bootstrap` as the master user (passwords from the three DB URLs). Whether RDS lets the master user grant BYPASSRLS (admin_user) is confirmed on the first deploy. | No superuser on RDS. |
+| 2026-12-11 | 8 | Deploys use the AWS access keys from repo secrets (IAM user), state in S3 with native locking (no DynamoDB). | What Panchu set up; simplest. OIDC role later. |

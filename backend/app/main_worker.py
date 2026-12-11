@@ -1,4 +1,5 @@
-"""Worker entrypoint: `python -m app.main_worker <queue>`."""
+"""Worker entrypoint: `python -m app.main_worker <queue>`, or `all` (outbox relay + every queue in one
+process: the low-cost staging layout; production can run one service per queue)."""
 
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ from app.workers import onboarding as _onboarding  # noqa: F401
 from app.workers import postcall as _postcall  # noqa: F401
 from app.workers import voice as _voice  # noqa: F401
 from app.workers.queue import MemoryQueue, Queue, RedisStreamsQueue
-from app.workers.runtime import run_worker
+from app.workers.runtime import HANDLERS, run_worker
 
 
 def build_queue(consumer: str) -> Queue:
@@ -40,6 +41,11 @@ async def _main(name: str) -> None:
     try:
         if name == "outbox_relay":
             await _run_relay(queue, stop, settings.WORKER_HEARTBEAT_FILE)
+        elif name == "all":
+            hb, block = settings.WORKER_HEARTBEAT_FILE, settings.WORKER_POLL_BLOCK_MS
+            jobs = [_run_relay(queue, stop, hb)]
+            jobs += [run_worker(queue, q, hb, block, stop) for q in sorted(HANDLERS) if q != "system"]
+            await asyncio.gather(*jobs)
         else:
             await run_worker(queue, name, settings.WORKER_HEARTBEAT_FILE, settings.WORKER_POLL_BLOCK_MS, stop)
     finally:
@@ -66,7 +72,7 @@ async def _run_relay(queue: Queue, stop: asyncio.Event, heartbeat_file: str) -> 
 
 def main() -> None:
     if len(sys.argv) != 2:
-        raise SystemExit("usage: python -m app.main_worker <queue>")
+        raise SystemExit("usage: python -m app.main_worker <queue>|all")
     asyncio.run(_main(sys.argv[1]))
 
 

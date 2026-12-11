@@ -260,7 +260,12 @@ async def seed_all(
 
 def main() -> None:
     import json
+    import sys
 
+    if "--platform-only" in sys.argv:  # production: plans + packs, no demo companies
+        asyncio.run(seed_platform())
+        print("platform seeded")
+        return
     print(json.dumps(asyncio.run(seed_all()), indent=2))
 
 

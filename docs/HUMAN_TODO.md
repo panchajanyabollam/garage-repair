@@ -11,7 +11,9 @@ From BUILD_SPEC section 21. Tick them off as they are done. The build continues 
 - [ ] A2P 10DLC business profile / brand / campaign in Retell (customer SMS)
 - [ ] Staff alert SMS: decide the provider (open decision); if AWS, an AWS toll-free number + verification
 - [ ] Anthropic API key and OpenAI API key: add as GitHub repo secrets `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` so `nightly-evals.yml` measures the real-model pass rate (phase 3 acceptance: >= 90%, 100% safety); also put them in your local `.env` with `LLM_PROVIDER=anthropic` to try `make chat` with Claude
-- [ ] AWS accounts (staging, production)
+- [ ] AWS (staging): repo secrets `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (optional `AWS_REGION`, default
+      us-east-1), optional `ALARM_EMAIL`; then run "Deploy staging". Confirm the SNS alarm subscription email.
+- [ ] AWS production account + GitHub environment `production` with required reviewers
 - [ ] Generate a strong `SERVICE_TOKEN_SECRET` per environment (Secrets Manager) and plan rotation; the dev default must never reach staging/prod
 - [ ] Domain + DNS
 - [x] Clerk application with Organizations; repo secrets `CLERK_PUBLISHABLE_KEY` + `CLERK_SECRET_KEY` (2026-12-11). Issuer/JWKS come from the publishable key. Staging/prod: also set `CLERK_AUTHORIZED_PARTIES` to the app origin

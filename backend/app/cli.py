@@ -196,6 +196,12 @@ async def demo_data(args: argparse.Namespace) -> None:
     print(json.dumps(ids))
 
 
+async def db_bootstrap(args: argparse.Namespace) -> None:
+    from app.core.db.bootstrap import bootstrap
+
+    print(", ".join(await bootstrap(get_settings())))
+
+
 async def clerk_check(args: argparse.Namespace) -> None:
     from app.core.auth.clerk_check import check
 
@@ -247,6 +253,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--tenant", default="acme")
     p = sub.add_parser("send-reminders", help="send appointment reminders that are due now")
     p.add_argument("--limit", type=int, default=200)
+    sub.add_parser("db-bootstrap", help="create/update the DB roles on RDS (master user), before migrations")
     sub.add_parser("clerk-check", help="read-only check of the Clerk keys (signing keys, organizations)")
     sub.add_parser("billing-sweep", help="pause companies whose payment grace period ran out")
     p = sub.add_parser("report-usage", help="send a day's call minutes to Stripe (default: yesterday, UTC)")
@@ -264,6 +271,8 @@ def main(argv: list[str] | None = None) -> None:
         asyncio.run(demo_data(args))
     elif args.command == "send-reminders":
         asyncio.run(send_reminders(args))
+    elif args.command == "db-bootstrap":
+        asyncio.run(db_bootstrap(args))
     elif args.command == "clerk-check":
         asyncio.run(clerk_check(args))
     elif args.command == "billing-sweep":

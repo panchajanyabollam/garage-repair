@@ -1,9 +1,11 @@
-output "name" {
-  description = "Base name for this module's resources."
-  value       = local.name
+output "vpc_id" {
+  value = aws_vpc.this.id
 }
 
-output "tags" {
-  description = "Tags applied to this module's resources."
-  value       = local.tags
+output "public_subnet_ids" {
+  value = aws_subnet.public[*].id
+}
+
+output "private_subnet_ids" {
+  value = aws_subnet.private[*].id
 }
