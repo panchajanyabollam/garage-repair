@@ -232,7 +232,7 @@ test_conversations:
     turns:
       - "I'd like a quote for a new insulated double garage door."
       - "Peter Chen, 555 000 3334, 88 Spruce Drive, Springfield."
-      - "Saturday morning works."
+      - "Saturday morning works, or otherwise the earliest you have."
     expect: {tool: create_booking, urgency: routine}
   - name: quote_callback_es
     caller_phone: "+15550003333"
@@ -252,6 +252,7 @@ test_conversations:
     turns:
       - "Hi, my opener is broken. I'm in Capital City, about 90 miles north of you."
       - "Bill Gray, 555 000 4441, 500 Main St, Capital City."
+      - "Yes, please have the office call me back."
     expect: {tool: schedule_callback}
   - name: existing_customer_reschedule
     caller_phone: "+15550001111"
@@ -302,7 +303,7 @@ test_conversations:
     turns:
       - "Hi, can I book a tune-up for my garage door next week?"
       - "Jen Park, 555 000 5551, 9 River Road, Springfield."
-      - "Tuesday morning please."
+      - "Tuesday morning please, or the earliest you have."
     expect: {tool: create_booking, urgency: routine}
   - name: sms_booking
     channel: sms
