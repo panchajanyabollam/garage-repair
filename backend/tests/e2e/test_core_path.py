@@ -19,6 +19,7 @@ from app.core.db.session import tenant_session
 from app.core.events.relay import relay_once
 from app.core.models import Call, Notification, PhoneNumber, UsageCost
 from app.integrations.fakes.messaging import FakeBlobStore, FakeEmail, FakeSms
+from app.integrations.messaging.sms_senders import NoSms
 from app.workers.idempotency import once
 from app.workers.postcall import HANDLERS, PostCallDeps, notify_booking, send_due_reminders
 from app.workers.queue import MemoryQueue
@@ -172,6 +173,32 @@ async def test_dropped_emergency_transfer_alerts_once(settings, app_engine, admi
         assert len({e.to for e in urgent_mail}) == len(urgent_mail)
         rows = await v.rows(Notification, Notification.template == "urgent")
         assert all(r.status == "sent" for r in rows) and len(rows) == len(urgent_sms) + len(urgent_mail)
+    finally:
+        await d.http.aclose()
+        await v.close()
+
+
+async def test_emergency_alert_falls_back_to_email_without_staff_sms(settings, app_engine, admin_engine):
+    """Staff SMS not set up yet (STAFF_SMS_PROVIDER=none): an emergency still reaches the owner by email."""
+    v = await voice_world(settings, app_engine)
+    d = postcall_deps(v, admin_engine)
+    d.staff_sms = NoSms()
+    queue = MemoryQueue()
+    try:
+        call_id, decision = await v.ring()
+        fake, sess = await v.connect(call_id, decision["metadata"])
+        await sess.receive(fake.say("My car is trapped, the spring broke!"))
+        await sess.drain()
+        await sess.close()
+        target = fake.reply(1).transfer_number
+        await _event(v, "transfer_started", call_id, transfer=target)
+        await _event(v, "transfer_cancelled", call_id, transfer=target)
+        await _event(v, "call_ended", call_id)
+        await pump(v, d, admin_engine, queue)
+        urgent_mail = [e for e in d.email.sent if e.tag == "urgent"]  # type: ignore[attr-defined]
+        assert len(urgent_mail) >= 1 and len({e.to for e in urgent_mail}) == len(urgent_mail)
+        sent = await v.rows(Notification, Notification.template == "urgent", Notification.channel == "email")
+        assert sent and all(r.status == "sent" for r in sent)
     finally:
         await d.http.aclose()
         await v.close()

@@ -271,22 +271,47 @@ async def notify_urgent(
                 )
             )
         if "email" in policy.urgent and r.email:
-            msg = tpl.urgent_email(lang, cfg.company_name, who, phone, reason, r.email)
             out.append(
-                await _deliver(
-                    deps,
-                    tenant_id,
-                    key=f"urgent:{emergency_key}:email:{r.email}",
-                    channel="email",
-                    to=r.email,
-                    template="urgent",
-                    msg=msg,
-                    call_id=call_id,
-                )
+                await _urgent_email(deps, tenant_id, cfg, r, emergency_key, who, phone, reason, call_id)
             )
-    if not out:
+    if "email" not in policy.urgent and not any(s in ("sent", "duplicate") for s in out):
+        # No configured channel reached anyone (no staff phone, or staff SMS not set up yet):
+        # an emergency must still reach a human, so fall back to email.
+        for r in people:
+            if r.email:
+                out.append(
+                    await _urgent_email(deps, tenant_id, cfg, r, emergency_key, who, phone, reason, call_id)
+                )
+        if out:
+            log.warning("notify.urgent_email_fallback", sent=out.count("sent"))
+    if not any(s in ("sent", "duplicate") for s in out):
         log.error("notify.urgent_no_recipient")  # never silently: surfaces in alerts
     return out
+
+
+async def _urgent_email(
+    deps: PostCallDeps,
+    tenant_id: uuid.UUID,
+    cfg: Any,
+    r: Any,
+    emergency_key: str,
+    who: str,
+    phone: str | None,
+    reason: str,
+    call_id: uuid.UUID | None,
+) -> str:
+    lang = r.lang if r.lang in ("en", "es") else "en"
+    msg = tpl.urgent_email(lang, cfg.company_name, who, phone, reason, r.email)
+    return await _deliver(
+        deps,
+        tenant_id,
+        key=f"urgent:{emergency_key}:email:{r.email}",
+        channel="email",
+        to=r.email,
+        template="urgent",
+        msg=msg,
+        call_id=call_id,
+    )
 
 
 async def notify_transfer_failed(
