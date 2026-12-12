@@ -220,6 +220,14 @@ test_conversations:
       - "It's late but my garage door spring just broke and the door is stuck halfway open."
       - "Tom Baker, 555 000 2224, 31 Birch Court, Springfield."
     expect: {tool: transfer_to_oncall, urgency: urgent}
+  - name: routine_booking_after_hours
+    caller_phone: "+15550001113"
+    when: after_hours
+    turns:
+      - "Hi, my garage door opener is making a grinding noise, it still works. Can someone come take a look?"
+      - "Pat Lee, 555 000 1113, 8 Spruce Lane, Springfield."
+      - "The first available window works for me."
+    expect: {tool: create_booking, urgency: routine, language: en}
   - name: door_wont_close_in_hours
     caller_phone: "+15550002225"
     turns:
