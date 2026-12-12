@@ -56,6 +56,7 @@ async def handle_event(deps: VoiceDeps, ev: p.CallEvent) -> str:
         return "unknown_tenant"
     bind_context(tenant_id=str(tid))
     now = deps.now()
+    ended_conversation: str | None = None
     async with tenant_session(tid, deps.engine) as db:
         c = ev.call
         base = {
@@ -84,6 +85,8 @@ async def handle_event(deps: VoiceDeps, ev: p.CallEvent) -> str:
                 data["flags"] = flags
             await telephony.ensure_call(db, tid, c.call_id, base)
             await telephony.call_ended(db, tid, c.call_id, data, now)
+            row = await telephony.get_call(db, c.call_id)
+            ended_conversation = str(row.conversation_id) if row and row.conversation_id else None
         elif ev.event == "call_analyzed":
             await telephony.ensure_call(db, tid, c.call_id, base)
             await telephony.call_analyzed(db, tid, c.call_id, c.call_analysis or {})
@@ -91,9 +94,26 @@ async def handle_event(deps: VoiceDeps, ev: p.CallEvent) -> str:
             dest = ev.transfer_destination
             number = dest.get("number") if isinstance(dest, dict) else dest
             await telephony.transfer_event(db, tid, c.call_id, ev.event, number, now)
+    if ev.event == "call_ended" and ended_conversation:
+        await _follow_up_hang_up(deps, tid, c.call_id, ended_conversation)
     await webhooks.record(PROVIDER, key, "processed", deps.engine)
     log.info("voice.event", retell_event=ev.event)
     return "processed"
+
+
+async def _follow_up_hang_up(deps: VoiceDeps, tid: uuid.UUID, call_id: str, conversation_id: str) -> None:
+    """The call is over (Retell says so). If the agent never finished, the caller hung up mid-way."""
+    try:
+        out = await deps.runtime.caller_hung_up(conversation_id)
+    except Exception:  # the call record is already saved; never fail the webhook over this
+        log.exception("voice.hangup_followup_failed")
+        return
+    if out:
+        async with tenant_session(tid, deps.engine) as db:
+            await telephony.save_call_metrics(
+                db, call_id, {"outcome": out if out == "callback" else "abandoned"}
+            )
+        log.info("voice.caller_hung_up", outcome=out)
 
 
 def _ts(ms: int | None) -> datetime | None:

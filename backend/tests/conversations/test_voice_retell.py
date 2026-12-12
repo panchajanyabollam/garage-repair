@@ -592,3 +592,31 @@ async def test_phone_verification_call_reads_code_and_unlocks_transfers(settings
         assert limited.status_code == 429
     finally:
         await v.close()
+
+
+async def test_caller_hanging_up_mid_booking_leaves_a_callback(settings, app_engine):
+    v = await voice_world(settings, app_engine)
+    try:
+        call_id, fake, _ = await v.call(["My garage door spring broke and the door won't close."])
+        assert (await _event(v, "call_ended", call_id)).status_code == 204
+        cbs = await v.rows(Callback)
+        assert len(cbs) == 1 and "hung up" in cbs[0].reason, fake.all_text()
+        call = (await v.rows(Call, Call.provider_call_id == call_id))[0]
+        assert call.outcome == "callback"
+        # Retell retries the webhook: still one callback.
+        await _event(v, "call_ended", call_id)
+        assert len(await v.rows(Callback)) == 1
+    finally:
+        await v.close()
+
+
+async def test_question_then_hang_up_is_abandoned_without_callback(settings, app_engine):
+    v = await voice_world(settings, app_engine)
+    try:
+        call_id, _, _ = await v.call(["Hi, what brands do you service?"])
+        await _event(v, "call_ended", call_id)
+        assert not await v.rows(Callback)
+        call = (await v.rows(Call, Call.provider_call_id == call_id))[0]
+        assert call.outcome in ("abandoned", "info")
+    finally:
+        await v.close()

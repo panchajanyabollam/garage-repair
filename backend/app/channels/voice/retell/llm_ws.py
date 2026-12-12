@@ -135,6 +135,7 @@ class RetellLLMSession:
         await self.drain()
         if self.tenant_id is None:
             return
+
         lat = sorted(self.latencies_ms)
         patch: dict[str, Any] = {"language": self.lang}
         if lat:
@@ -406,4 +407,5 @@ def _call_outcome(outcome: str) -> str:
         "transferred": "transferred",
         "answered": "info",
         "cancelled": "info",
+        "abandoned": "abandoned",
     }.get(outcome, outcome[:16])

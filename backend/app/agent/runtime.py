@@ -226,6 +226,29 @@ class AgentRuntime:
         except Exception as exc:  # recording must never break a live conversation
             log.error("agent.record_failed", error=type(exc).__name__)
 
+    async def caller_hung_up(self, conversation_id: str) -> str | None:
+        """The caller left mid-conversation. Mark it abandoned and, if they were getting help with a
+        problem (offered times, or urgent/safety) and we have their number, queue a callback so the lead
+        isn't lost. Returns the session outcome, or None if the conversation had already finished."""
+        s = await self.store.load(conversation_id)
+        if s is None or s.ended or s.outcome or s.turns == 0:
+            return None
+        core = self._core(s.tenant_id)
+        queued = False
+        if s.offered or s.triage_level in ("urgent", "safety"):
+            res = await ToolExecutor(core, s).callback(
+                f"Caller hung up before finishing ({s.triage_reason or 'call back to help them'})",
+                None,
+                None,
+                None,
+            )
+            queued = "error" not in res
+        s.outcome = "callback" if queued else "abandoned"
+        s.ended = True
+        await self._close(core, s)
+        await self.store.save(s)
+        return s.outcome
+
     async def _close(self, core: CoreClient, s: Session) -> None:
         await core.close_conversation(
             s.conversation_id,
