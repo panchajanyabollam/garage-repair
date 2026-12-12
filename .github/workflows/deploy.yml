@@ -160,3 +160,18 @@ jobs:
             echo "$path -> $code"; [ "$code" = 200 ] || exit 1
           done
           echo "### $ENVIRONMENT is live: $url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Why did it fail? (stopped tasks and recent logs)
+        if: failure()
+        run: |
+          cluster=$(terraform output -json migrate | jq -r .cluster) || exit 0
+          for s in $(terraform output -json services | jq -r '.[]'); do
+            echo "== $s"
+            aws ecs describe-services --cluster "$cluster" --services "$s" \
+              --query 'services[0].events[:5].message' --output text || true
+            for t in $(aws ecs list-tasks --cluster "$cluster" --service-name "$s" --desired-status STOPPED \
+                --query 'taskArns[:3]' --output text); do
+              aws ecs describe-tasks --cluster "$cluster" --tasks "$t" \
+                --query 'tasks[0].[stoppedReason,containers[].[name,exitCode,reason]]' --output text || true
+            done
+            aws logs tail "/ecs/$s" --since 30m | tail -40 || true
+          done
