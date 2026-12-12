@@ -143,6 +143,9 @@ class FakeRetellAPI:
             "chat_status": "ongoing",
         }
 
+    async def list_phone_numbers(self) -> list[dict[str, Any]]:
+        return list(self.numbers.values())
+
     async def count_phone_numbers(self) -> int:
         return len(self.numbers)
 

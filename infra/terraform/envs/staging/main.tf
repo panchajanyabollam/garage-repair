@@ -22,6 +22,8 @@ module "stack" {
   seed_demo          = true
   retell_buy_numbers = var.retell_buy_numbers
   retell_max_numbers = var.retell_max_numbers
+  # Retell requires the first number to be bought in its dashboard (KYC); signup then takes that one.
+  retell_adopt_unassigned_numbers = true
 }
 
 output "url" {

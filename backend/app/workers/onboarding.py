@@ -30,6 +30,7 @@ from app.core.events.types import EventType
 from app.core.models import Tenant
 from app.core.services import billing
 from app.core.services import onboarding as svc
+from app.core.services.telephony import resolve_number
 from app.integrations.messaging.base import Email, EmailSender
 from app.observability.logging import get_logger
 from app.workers.queue import Message
@@ -92,6 +93,17 @@ def can_buy_numbers(settings: Any) -> bool:
     return bool(settings.USE_FAKES or settings.RETELL_BUY_NUMBERS)
 
 
+async def unassigned_number(d: ProvisionDeps) -> str | None:
+    """A number on the Retell account that no agent answers and no company has claimed."""
+    for item in await d.voice.retell.list_phone_numbers():
+        e164 = item.get("phone_number")
+        if not e164 or item.get("inbound_agents") or item.get("inbound_agent_id"):
+            continue
+        if await resolve_number(str(e164), d.voice.engine) is None:
+            return str(e164)
+    return None
+
+
 async def step_phone_number(d: ProvisionDeps, tid: uuid.UUID) -> Outcome:
     async with tenant_session(tid, d.voice.engine) as db:
         number = await svc.active_number(db)
@@ -102,6 +114,11 @@ async def step_phone_number(d: ProvisionDeps, tid: uuid.UUID) -> Outcome:
         return Outcome("waiting", "We set up your number once your plan is chosen.")
     if not can_buy_numbers(d.settings):
         return Outcome("waiting", "Number purchase is turned off on this server (RETELL_BUY_NUMBERS).")
+    if d.settings.RETELL_ADOPT_UNASSIGNED_NUMBERS:
+        spare = await unassigned_number(d)
+        if spare:
+            res = await provision_tenant(d.voice, tid, adopt_number=spare, buy_number=False)
+            return Outcome("done", result={"e164": res.numbers[0] if res.numbers else None, "adopted": True})
     cap = int(d.settings.RETELL_MAX_NUMBERS or 0)
     if cap and await d.voice.retell.count_phone_numbers() >= cap:
         return Outcome("waiting", "This server has reached its phone number limit (RETELL_MAX_NUMBERS).")

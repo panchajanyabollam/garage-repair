@@ -113,6 +113,7 @@ async def provision_tenant(
     *,
     area_codes: list[int] | None = None,
     buy_number: bool = True,
+    adopt_number: str | None = None,
 ) -> ProvisionResult:
     api = deps.retell
     async with tenant_session(tenant_id, deps.engine) as db:
@@ -167,7 +168,11 @@ async def provision_tenant(
         "nickname": f"{cfg.company_name} main"[:60],
     }
     numbers = [n.e164 for n in existing]
-    if not numbers and buy_number:
+    if not numbers and adopt_number:
+        await api.update_phone_number(adopt_number, binding)
+        numbers.append(adopt_number)
+        actions.append("number_adopted")
+    elif not numbers and buy_number:
         bought = await _buy(api, area_codes or [], binding)
         numbers.append(bought)
         actions.append("number_bought")

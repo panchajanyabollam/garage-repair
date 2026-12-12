@@ -320,6 +320,30 @@ async def test_number_cap_stops_purchases(env):
     assert out["phone_number"] == "done" and len(retell.numbers) == 1
 
 
+async def test_adopts_unassigned_account_number_before_buying(env):
+    tid, auth = await dev_signup(env)
+    await pay(env, tid, auth, "tier1")
+    live = env["settings"].model_copy(
+        update={
+            "USE_FAKES": False,
+            "RETELL_BUY_NUMBERS": True,
+            "RETELL_MAX_NUMBERS": 1,
+            "RETELL_ADOPT_UNASSIGNED_NUMBERS": True,
+        }
+    )
+    retell = FakeRetellAPI()
+    retell.numbers["+14155550123"] = {"phone_number": "+14155550123"}  # bought by hand in Retell (KYC)
+    voice = dataclasses.replace(env["deps"].voice, settings=live, retell=retell)
+    out = await run_provisioning(ProvisionDeps(voice=voice, email=FakeEmail()), tid)
+    assert out["phone_number"] == "done" and list(retell.numbers) == ["+14155550123"]  # nothing bought
+    assert retell.numbers["+14155550123"]["inbound_agents"]  # now answered by this company's agent
+    # a second company finds no spare number and the cap stops a purchase
+    tid2, auth2 = await dev_signup(env)
+    await pay(env, tid2, auth2, "tier1")
+    out2 = await run_provisioning(ProvisionDeps(voice=voice, email=FakeEmail()), tid2)
+    assert out2["phone_number"] == "waiting" and len(retell.numbers) == 1
+
+
 def test_fake_checkout_never_in_production(env):
     base = env["settings"].model_copy(update={"BILLING_BACKEND": "fake"})
     assert fake_checkout_allowed(base.model_copy(update={"ENV": Env.staging}))

@@ -193,6 +193,6 @@ module "cdn" {
 # --- email ------------------------------------------------------------------------------------------
 
 resource "aws_sesv2_email_identity" "sender" {
-  count          = var.ses_identity == null ? 0 : 1
+  count          = var.ses_identity == null || var.ses_identity == "" ? 0 : 1
   email_identity = var.ses_identity # an address (AWS emails a confirmation link) or a domain (DKIM records)
 }

@@ -134,6 +134,9 @@ class Settings(BaseSettings):
     # Safety cap on numbers in the whole Retell account (0 = no cap). Staging sets it so a public signup
     # page can't buy numbers past what was approved.
     RETELL_MAX_NUMBERS: int = 0
+    # Before buying, take a number already on the Retell account that no agent answers and no company
+    # uses (e.g. bought by hand in Retell's dashboard, which Retell requires for KYC).
+    RETELL_ADOPT_UNASSIGNED_NUMBERS: bool = False
     POSTMARK_SERVER_TOKEN: SecretStr | None = None
     POSTMARK_INBOUND_SECRET: SecretStr | None = None
     SMTP_URL: str = "smtp://localhost:1025"  # mailpit in dev

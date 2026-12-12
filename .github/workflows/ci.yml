@@ -107,7 +107,11 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: make up
       - name: Integration tests against the running stack
-        run: make test-integration
+        # the stack's background consumers would race the tests for the same queue messages
+        run: |
+          docker compose stop relay worker provisioner
+          make test-integration
+          docker compose start relay worker provisioner
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: frontend/package.json

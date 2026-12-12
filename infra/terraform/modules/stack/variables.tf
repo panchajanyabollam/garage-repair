@@ -157,6 +157,12 @@ variable "retell_buy_numbers" {
   default = false
 }
 
+variable "retell_adopt_unassigned_numbers" {
+  description = "Before buying, take a Retell account number no agent answers yet (bought by hand for KYC)."
+  type        = bool
+  default     = false
+}
+
 variable "retell_max_numbers" {
   description = "Cap on phone numbers in the whole Retell account (0 = no cap)."
   type        = number
