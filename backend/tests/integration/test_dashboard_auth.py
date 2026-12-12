@@ -118,7 +118,7 @@ def as_user(co: Co, who: str) -> dict[str, str]:
 
 
 async def add_job(env, co: Co, tech: str | None, *, start: datetime | None = None) -> uuid.UUID:
-    start = start or env["now"] + timedelta(hours=2)
+    start = start or env["now"]  # "now" is always inside today; now+2h can cross local midnight
     async with tenant_session(co.tid, env["engine"]) as db:
         c = Contact(tenant_id=co.tid, name="Maria Lopez", phones=["+15550001111"])
         db.add(c)
