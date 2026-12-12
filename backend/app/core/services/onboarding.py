@@ -70,6 +70,7 @@ async def signup(
     owner_name: str,
     owner_email: str | None,
     business_phone: str | None,
+    owner_phone: str | None = None,
     business_shape: str = "team",
     timezone: str = "America/Chicago",
     languages: list[str] | None = None,
@@ -108,6 +109,7 @@ async def signup(
             {
                 "name": owner_name.strip(),
                 "email": owner_email,
+                "phone": owner_phone,
                 "role": "owner",
                 "clerk_user_id": clerk_user_id,
             },

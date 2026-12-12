@@ -26,7 +26,8 @@ async def test_emergency_voice_transfers_with_ring_list(settings, app_engine):
     finally:
         await world.close()
     assert res.session.triage_level == "safety"
-    assert res.transfers and res.transfers[0].numbers == ["+15550100001"]  # Dave, the on-call tech
+    # Dave, the on-call tech, then Alice, the owner (transfer_policy.ring_sequence)
+    assert res.transfers and res.transfers[0].numbers == ["+15550100001", "+15550100009"]
     assert res.session.ended and res.session.outcome == "transferred"
     assert "911" in res.text
 

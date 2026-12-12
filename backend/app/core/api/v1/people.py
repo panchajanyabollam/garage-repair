@@ -57,7 +57,7 @@ async def patch_user(
 ) -> JSONResponse:
     async def run() -> Any:
         user = await people.get_or_404(db, User, user_id, "user")
-        people.apply_patch(user, body.model_dump(exclude_unset=True))
+        people.patch_user(user, body.model_dump(exclude_unset=True))
         await db.flush()
         return UserOut.model_validate(user)
 

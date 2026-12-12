@@ -90,6 +90,7 @@ function CompanyForm({
     owner_name: defaults.owner_name ?? "",
     owner_email: defaults.owner_email ?? "",
     business_phone: "",
+    owner_phone: "",
     business_shape: "team",
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Chicago",
     languages: ["en"],
@@ -139,6 +140,16 @@ function CompanyForm({
         <label className="text-sm">
           Your email
           <input className={input} type="email" value={form.owner_email ?? ""} onChange={set("owner_email")} />
+        </label>
+        <label className="text-sm">
+          Your cell phone (emergency callers are put through to you)
+          <input
+            className={input}
+            type="tel"
+            value={form.owner_phone ?? ""}
+            onChange={set("owner_phone")}
+            placeholder="(312) 555-0199, or +91 98765 43210"
+          />
         </label>
         <label className="text-sm">
           Who does the jobs?

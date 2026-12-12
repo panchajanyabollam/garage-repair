@@ -97,9 +97,11 @@ async def make_world(
     spec = copy.deepcopy(next(t for t in DEMO_TENANTS if t["slug"] == tenant))
     tid = uuid.uuid4()
     spec["slug"] = f"{spec['slug']}-{tid.hex[:12]}"
-    if not oncall:
+    if not oncall:  # nobody to ring at all: no on-call tech and no owner/office phone
         for tech in spec["techs"]:
             tech["on_call"] = False
+        for user in spec["users"]:
+            user.pop("phone", None)
     await seed_tenant(spec, app_engine, tenant_id=tid)
     now = clock_for(when)
     app = create_app(

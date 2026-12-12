@@ -1,9 +1,50 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useSession } from "@/components/session";
-import { Card, Table } from "@/components/ui";
+import { Button, Card, Table } from "@/components/ui";
 import { api, must, phone } from "@/lib/api";
+
+/** Owners set each person's cell here. Emergencies ring on-call technicians first, then the owner. */
+function PhoneCell({ userId, value, editable }: { userId: string; value: string | null; editable: boolean }) {
+  const qc = useQueryClient();
+  const [draft, setDraft] = useState(value ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: () =>
+      must(api.PATCH("/v1/users/{user_id}", { params: { path: { user_id: userId } }, body: { phone: draft } })),
+    onSuccess: (u) => {
+      setError(null);
+      setDraft(u.phone ?? "");
+      void qc.invalidateQueries({ queryKey: ["users"] });
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "Could not save"),
+  });
+  if (!editable) return <>{value ? phone(value) : "—"}</>;
+  return (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <input
+        className="w-44 rounded-md border border-slate-300 px-2 py-1"
+        type="tel"
+        aria-label="Cell phone"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        placeholder="+1 312 555 0199"
+      />
+      <Button type="submit" tone="plain" disabled={save.isPending || draft === (value ?? "")}>
+        {save.isPending ? "Saving…" : "Save"}
+      </Button>
+      {error && <span className="text-xs text-red-700">{error}</span>}
+    </form>
+  );
+}
 
 export default function SettingsPage() {
   const { me, t } = useSession();
@@ -32,11 +73,18 @@ export default function SettingsPage() {
       </Card>
       <Card>
         <h2 className="mb-2 font-medium">{t.team}</h2>
-        <Table head={[t.name, "Email", "Role"]}>
+        <p className="mb-2 text-sm text-slate-600">
+          Emergency calls are put through live to the technician on call. If nobody is on call, they ring the
+          owner&apos;s cell phone below. With no phone at all, the caller gets an urgent callback instead.
+        </p>
+        <Table head={[t.name, "Email", "Cell phone", "Role"]}>
           {(users.data?.items ?? []).map((u) => (
             <tr key={u.id}>
               <td className="px-3 py-2">{u.name}</td>
               <td className="px-3 py-2">{u.email}</td>
+              <td className="px-3 py-2">
+                <PhoneCell key={u.phone ?? ""} userId={u.id} value={u.phone} editable={me.role === "owner"} />
+              </td>
               <td className="px-3 py-2">{u.role}</td>
             </tr>
           ))}

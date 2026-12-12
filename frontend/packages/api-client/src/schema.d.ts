@@ -664,7 +664,8 @@ export interface paths {
         };
         /**
          * Oncall
-         * @description Ring list for transfers, in order. Phone numbers are needed by the voice channel to transfer.
+         * @description Ring list for transfers, in transfer_policy order (on-call techs, then owner...). Phone numbers are
+         *     needed by the voice channel to transfer.
          */
         get: operations["oncall_v1_agent_oncall_get"];
         put?: never;
@@ -2397,6 +2398,8 @@ export interface components {
             owner_email?: string | null;
             /** Business Phone */
             business_phone?: string | null;
+            /** Owner Phone */
+            owner_phone?: string | null;
             /**
              * Business Shape
              * @default team

@@ -14,6 +14,8 @@ class SignupIn(BaseModel):
     owner_name: str = Field(min_length=1, max_length=200)
     owner_email: str | None = Field(default=None, max_length=320)
     business_phone: str | None = Field(default=None, max_length=30)
+    # The owner's cell: emergencies are transferred here when no technician is on call.
+    owner_phone: str | None = Field(default=None, max_length=30)
     business_shape: Literal["solo", "team"] = "team"
     timezone: str = "America/Chicago"
     languages: list[Literal["en", "es"]] = ["en"]

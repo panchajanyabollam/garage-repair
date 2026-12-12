@@ -256,3 +256,26 @@ async def test_openapi_is_served_under_v1(client):
     spec = (await client.get("/v1/openapi.json")).json()
     for path in ("/v1/bookings", "/v1/availability", "/v1/agent/create_booking", "/v1/oncall/current"):
         assert path in spec["paths"]
+
+
+async def test_emergency_ring_list_falls_back_to_owner(client, settings, tenant_id):
+    """A new company has nobody on call: emergencies ring the owner's cell (transfer_policy.ring_sequence)."""
+    auth = {"authorization": f"Bearer {issue_service_token(settings, tenant_id, 'agent:test', {'agent'})}"}
+    owner = (await client.post("/v1/users", json={"name": "Olga Owner", "role": "owner"})).json()
+    assert (await client.get("/v1/agent/oncall", headers=auth)).json()["ring_list"] == []
+    assert not (await client.get("/v1/agent/context", headers=auth)).json()["oncall_available"]
+
+    r = await client.patch(f"/v1/users/{owner['id']}", json={"phone": "+91 98765 43210"})
+    assert r.status_code == 200 and r.json()["phone"] == "+919876543210"
+    assert (await client.patch(f"/v1/users/{owner['id']}", json={"phone": "12"})).status_code == 422
+    ring = (await client.get("/v1/agent/oncall", headers=auth)).json()["ring_list"]
+    assert [(x["name"], x["phone"], x["role"]) for x in ring] == [("Olga Owner", "+919876543210", "owner")]
+    assert (await client.get("/v1/agent/context", headers=auth)).json()["oncall_available"]
+
+    t = (await client.post("/v1/technicians", json={"name": "Dave", "phone": "+15550100001"})).json()
+    await client.post("/v1/oncall/toggle", json={"technician_id": t["id"], "on": True})
+    ring = (await client.get("/v1/agent/oncall", headers=auth)).json()["ring_list"]
+    assert [x["name"] for x in ring] == ["Dave", "Olga Owner"]  # on-call first, then the owner
+
+    r = await client.patch(f"/v1/users/{owner['id']}", json={"phone": ""})
+    assert r.json()["phone"] is None

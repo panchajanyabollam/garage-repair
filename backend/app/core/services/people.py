@@ -10,6 +10,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.models import BusinessHours, Holiday, OncallOverride, OncallSchedule, Technician, User
+from app.core.services.contacts import normalize_phone
 from app.core.services.errors import Invalid, NotFound
 
 ROLES = {"owner", "office", "technician"}
@@ -34,10 +35,25 @@ async def count_users(db: AsyncSession) -> int:
 async def create_user(db: AsyncSession, tenant_id: uuid.UUID, data: dict[str, Any]) -> User:
     if data.get("role") not in ROLES:
         raise Invalid(f"role must be one of {sorted(ROLES)}")
+    data = _with_e164(data)
     user = User(tenant_id=tenant_id, **data)
     db.add(user)
     await db.flush()
     return user
+
+
+def _with_e164(data: dict[str, Any]) -> dict[str, Any]:
+    """Phones are stored E.164 (transfers dial them as-is); blank clears the phone."""
+    if "phone" not in data:
+        return data
+    raw = (data["phone"] or "").strip()
+    return {**data, "phone": normalize_phone(raw) if raw else None}
+
+
+def patch_user(user: User, patch: dict[str, Any]) -> None:
+    if "role" in patch and patch["role"] not in ROLES:
+        raise Invalid(f"role must be one of {sorted(ROLES)}")
+    apply_patch(user, _with_e164(patch))
 
 
 async def create_technician(db: AsyncSession, tenant_id: uuid.UUID, data: dict[str, Any]) -> Technician:
@@ -102,6 +118,31 @@ async def current_oncall(db: AsyncSession, at: datetime | None = None) -> list[T
     for tech in [*overrides, *scheduled]:
         if tech not in out:
             out.append(tech)
+    return out
+
+
+async def ring_list(
+    db: AsyncSession, sequence: list[str], at: datetime | None = None
+) -> list[dict[str, Any]]:
+    """Who a live transfer rings, in transfer_policy.ring_sequence order: "oncall" is the current on-call
+    technicians, "owner"/"office" the users with that role who have a phone. Each number rings once."""
+    users = (await db.scalars(select(User).order_by(User.name))).all()
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    def add(entry: dict[str, Any]) -> None:
+        if entry["phone"] and entry["phone"] not in seen:
+            seen.add(entry["phone"])
+            out.append(entry)
+
+    for role in sequence:
+        if role == "oncall":
+            for t in await current_oncall(db, at):
+                add({"technician_id": str(t.id), "name": t.name, "phone": t.phone, "role": "oncall"})
+        else:
+            for u in users:
+                if u.role == role:
+                    add({"user_id": str(u.id), "name": u.name, "phone": u.phone, "role": role})
     return out
 
 

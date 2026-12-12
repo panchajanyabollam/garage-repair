@@ -289,6 +289,24 @@ async def test_transfer_failure_tries_next_then_takes_urgent_callback(settings, 
         await v.close()
 
 
+async def test_browser_call_emergency_takes_urgent_callback_instead_of_transfer(settings, app_engine):
+    """Retell can't transfer web calls: say so, take the urgent callback, end the call cleanly."""
+    v = await voice_world(settings, app_engine)
+    try:
+        call_id, decision = await v.ring()
+        fake, sess = await v.connect(call_id, {**decision["metadata"], "web_call": True})
+        await sess.receive(fake.say("The spring broke and my car is trapped in the garage!"))
+        await sess.drain()
+        final = fake.reply(1)
+        assert final.transfer_number is None and final.end_call, fake.frames
+        assert "test call from the browser" in final.text and "call you back" in final.text.lower()
+        await sess.close()
+        assert len(await v.rows(Callback, Callback.urgency.in_(("safety", "urgent")))) == 1
+        assert not await v.rows(Transfer)
+    finally:
+        await v.close()
+
+
 async def test_dropped_transfer_still_alerts_owner(settings, app_engine):
     """Transfer sent, caller never comes back (cold transfer unanswered): the end webhook raises the alarm."""
     v = await voice_world(settings, app_engine)

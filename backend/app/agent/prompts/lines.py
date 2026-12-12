@@ -8,6 +8,10 @@ replacements. Trade-specific safety advice and forbidden advice come from the ve
 from __future__ import annotations
 
 LINES: dict[str, dict[str, str]] = {
+    "web_call_no_transfer": {
+        "en": "This is a test call from the browser, so I can't put you through live. On a real phone call I would connect you now.",
+        "es": "Esta es una llamada de prueba desde el navegador, así que no puedo transferirle en vivo. En una llamada real le comunicaría ahora.",
+    },
     "transfer_announce": {
         "en": "This sounds like an emergency. I'm connecting you with our on-call technician right now. Please stay on the line.",
         "es": "Esto parece una emergencia. Le comunico ahora mismo con nuestro técnico de guardia. Por favor no cuelgue.",

@@ -2412,7 +2412,7 @@
           "agent"
         ],
         "summary": "Oncall",
-        "description": "Ring list for transfers, in order. Phone numbers are needed by the voice channel to transfer.",
+        "description": "Ring list for transfers, in transfer_policy order (on-call techs, then owner...). Phone numbers are\nneeded by the voice channel to transfer.",
         "operationId": "oncall_v1_agent_oncall_get",
         "responses": {
           "200": {
@@ -7015,6 +7015,18 @@
               }
             ],
             "title": "Business Phone"
+          },
+          "owner_phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Phone"
           },
           "business_shape": {
             "type": "string",

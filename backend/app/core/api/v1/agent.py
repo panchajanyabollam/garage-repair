@@ -154,7 +154,9 @@ async def context(db: Db, cfg: Cfg, now: Now) -> AgentContext:
         now_local=local.strftime("%Y-%m-%d %H:%M"),
         weekday_local=local.strftime("%A"),
         open_now=cal.is_open(now),
-        oncall_available=bool(await people.current_oncall(db)),
+        oncall_available=bool(
+            await people.ring_list(db, list(cfg.policies.transfer_policy.ring_sequence), now)
+        ),
         job_types=pack.job_codes,
         job_type_labels=[Labeled(code=j.code, en=j.label.en, es=j.label.es) for j in pack.job_types],
         greeting={
@@ -307,10 +309,10 @@ async def reschedule_booking(
 
 
 @router.get("/oncall")
-async def oncall(db: Db) -> dict[str, Any]:
-    """Ring list for transfers, in order. Phone numbers are needed by the voice channel to transfer."""
-    techs = await people.current_oncall(db)
-    return {"ring_list": [{"technician_id": str(t.id), "name": t.name, "phone": t.phone} for t in techs]}
+async def oncall(db: Db, cfg: Cfg, now: Now) -> dict[str, Any]:
+    """Ring list for transfers, in transfer_policy order (on-call techs, then owner...). Phone numbers are
+    needed by the voice channel to transfer."""
+    return {"ring_list": await people.ring_list(db, list(cfg.policies.transfer_policy.ring_sequence), now)}
 
 
 @router.post("/check_service_area")

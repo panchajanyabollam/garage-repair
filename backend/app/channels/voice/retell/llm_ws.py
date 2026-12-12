@@ -80,6 +80,7 @@ class RetellLLMSession:
         self.transfer: dict[str, Any] | None = None  # {"numbers": [...], "index": i, "sent": bool}
         self.latencies_ms: list[float] = []
         self.resumed = False
+        self.web_call = False  # Retell can't transfer browser calls (docs: "phone calls only")
 
     # --- transport ------------------------------------------------------------------------------
 
@@ -165,6 +166,7 @@ class RetellLLMSession:
 
     async def _start(self, call: dict[str, Any]) -> None:
         meta = call.get("metadata") or {}
+        self.web_call = bool(meta.get("web_call")) or call.get("call_type") == "web_call"
         tid: uuid.UUID | None = None
         if meta.get("tenant_id"):
             with contextlib.suppress(ValueError):
@@ -272,6 +274,17 @@ class RetellLLMSession:
                     first = False
                 if not self._stale(rid):
                     await self.send(p.ResponseOut(response_id=rid, content=ev.text + " "))
+            elif isinstance(ev, AgentTransfer) and ev.numbers and self.web_call:
+                # No live leg on a browser call: same fallback as a transfer nobody answers.
+                said = await runtime.transfer_failed(self.conversation_id)
+                self.ended = True
+                log.info("voice.transfer_skipped_web_call", targets=len(ev.numbers))
+                if not self._stale(rid):
+                    await self._say(
+                        rid, f"{line('web_call_no_transfer', self.lang)} {said}", received, end_call=True
+                    )
+                    finished = True
+                first = False
             elif isinstance(ev, AgentTransfer) and ev.numbers:
                 self.transfer = {"numbers": ev.numbers, "index": 0, "sent": False, "reason": ev.reason}
                 if not self._stale(rid):
