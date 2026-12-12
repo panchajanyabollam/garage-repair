@@ -6,6 +6,7 @@ import { CreateOrganization, SignUp, useAuth, useOrganization, useUser } from "@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { TalkToAI } from "@/components/talk-to-ai";
 import { Badge, Button, Card } from "@/components/ui";
 import { api, ApiError, must, phone, type Schemas } from "@/lib/api";
 import { getStoredToken, setStoredToken } from "@/lib/auth";
@@ -334,15 +335,22 @@ function NumberStep({ state }: { state: State }) {
 }
 
 function TestStep({ state }: { state: State }) {
+  const qc = useQueryClient();
   const step = state.checklist.find((s) => s.step === "test_call");
+  const agentReady = state.checklist.find((s) => s.step === "voice_agents")?.status === "done";
+  const refresh = () => {
+    // the call is recorded when Retell reports it ended: check a few times
+    for (const ms of [3000, 8000, 15000]) setTimeout(() => void qc.invalidateQueries({ queryKey: ["onboarding"] }), ms);
+  };
   return (
     <Card>
       <h2 className="font-medium">Test call</h2>
       <p className="mt-1 text-sm text-slate-600">
         {state.number
-          ? `Call ${phone(state.number)} from your cell. Ask for a spring repair. When the call ends, the checklist updates by itself.`
-          : "Once your number is ready, call it to hear your receptionist."}
+          ? `Call ${phone(state.number)} from your cell, or talk to it here in your browser. Ask for a spring repair. When the call ends, the checklist updates by itself.`
+          : "Once your number is ready, call it to hear your receptionist, or talk to it here in your browser."}
       </p>
+      {agentReady && <TalkToAI onEnded={refresh} />}
       {step?.status === "done" && <p className="mt-2 text-sm text-emerald-700">Test call received.</p>}
     </Card>
   );

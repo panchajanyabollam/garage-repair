@@ -151,4 +151,7 @@ async def web_call(request: Request) -> dict[str, Any]:
         "call_id": out["call_id"],
         "access_token": out["access_token"],
         "expires_at": out.get("expires_at"),
+        # v3 connection details the browser SDK (RetellWebClient.startCall) needs to join
+        "transport": out.get("transport", "gateway"),
+        "ice_servers": out.get("ice_servers") or [],
     }

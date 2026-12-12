@@ -417,6 +417,7 @@ async def test_web_call_endpoint(settings, app_engine):
         assert r.status_code == 201, r.text
         out = r.json()
         assert out["access_token"].startswith("fake-access-")
+        assert out["transport"] == "gateway" and out["ice_servers"] == []
         rows = await v.rows(Call, Call.provider_call_id == out["call_id"])
         assert rows and rows[0].flags.get("web_call") and rows[0].conversation_id
         fake, sess = await v.connect(out["call_id"], {"tenant_id": str(v.tid)})
