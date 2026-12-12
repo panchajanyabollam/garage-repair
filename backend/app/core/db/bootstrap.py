@@ -47,7 +47,8 @@ async def bootstrap(settings: Settings) -> list[str]:
             verb = "ALTER" if exists else "CREATE"
             pw = password.replace("'", "''")
             try:
-                await conn.execute(f"{verb} ROLE {_ident(user)} LOGIN PASSWORD '{pw}' NOSUPERUSER {rls}")
+                # No NOSUPERUSER: new roles never are, and on RDS only a superuser may mention it in ALTER.
+                await conn.execute(f"{verb} ROLE {_ident(user)} LOGIN PASSWORD '{pw}' {rls}")
             except asyncpg.InsufficientPrivilegeError as exc:
                 raise SystemExit(f"could not {verb.lower()} role {user} with {rls}: {exc}") from exc
             done.append(f"{'altered' if exists else 'created'} {user}")
