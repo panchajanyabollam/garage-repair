@@ -104,3 +104,16 @@ jobs:
               "https://$host/v1/voice/retell/$p")
             echo "unsigned POST /v1/voice/retell/$p -> $c (401/403 = signature check on)"
           done
+
+      - name: Which web build is served
+        run: |
+          host=$(aws cloudfront list-distributions \
+            --query "DistributionList.Items[?Comment=='doordesk-staging'].DomainName | [0]" --output text)
+          td=$(aws ecs describe-services --cluster "$CLUSTER" --services doordesk-staging-web --query 'services[0].taskDefinition' --output text)
+          echo "web image: $(aws ecs describe-task-definition --task-definition "$td" --query 'taskDefinition.containerDefinitions[0].image' --output text)"
+          curl -s "https://$host/signup" -D /tmp/h -o /tmp/signup.html; grep -i "^x-cache\|^age\|^cache-control" /tmp/h || true
+          found=0
+          for js in $(grep -o '/_next/static/[^"]*\.js' /tmp/signup.html | sort -u); do
+            if curl -s "https://$host$js" | grep -q "Talk to your AI"; then echo "button code in $js"; found=1; fi
+          done
+          echo "Talk to your AI in served JS: $found"
