@@ -89,3 +89,18 @@ jobs:
               --statistics Sum --query 'Datapoints[0].Sum' --output text)
             echo "  $m: $v"
           done
+
+      - name: Retell can reach us (WebSocket through CloudFront, webhooks reject unsigned calls)
+        run: |
+          host=$(aws cloudfront list-distributions \
+            --query "DistributionList.Items[?Comment=='doordesk-staging'].DomainName | [0]" --output text)
+          echo "host: $host"
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 --http1.1 \
+            -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+            -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' "https://$host/v1/voice/retell/llm/probe_call" || true)
+          echo "LLM WebSocket handshake: $code (101 = upgrade works)"
+          for p in events inbound; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' \
+              "https://$host/v1/voice/retell/$p")
+            echo "unsigned POST /v1/voice/retell/$p -> $c (401/403 = signature check on)"
+          done
