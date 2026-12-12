@@ -56,7 +56,8 @@ resource "aws_service_discovery_service" "this" {
       type = "A"
     }
   }
-  health_check_custom_config {}
+  # No health_check_custom_config: AWS doesn't echo an empty one back, so it forced a replacement on every
+  # deploy (which fails while tasks are registered). ECS health checks still decide which tasks get traffic.
 }
 
 resource "aws_ecs_service" "this" {
