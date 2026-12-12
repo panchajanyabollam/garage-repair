@@ -28,9 +28,9 @@ jobs:
       AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
       TF_IN_AUTOMATION: "1"
       TF_VAR_image_tag: ${{ github.sha }}
-      # Sender for SES email: repo variables, so no personal address lives in the repo.
-      TF_VAR_email_from: ${{ vars.EMAIL_FROM || 'DoorDesk <calls@doordesk.example>' }}
-      TF_VAR_ses_identity: ${{ vars.SES_IDENTITY }}
+      # Sender for SES email: repo variables (or secrets), so no personal address lives in the repo.
+      TF_VAR_email_from: ${{ vars.EMAIL_FROM || secrets.EMAIL_FROM || 'DoorDesk <calls@doordesk.example>' }}
+      TF_VAR_ses_identity: ${{ vars.SES_IDENTITY || secrets.SES_IDENTITY }}
       TF_VAR_alarm_emails: ${{ secrets.ALARM_EMAIL && format('["{0}"]', secrets.ALARM_EMAIL) || '[]' }}
     defaults:
       run:
