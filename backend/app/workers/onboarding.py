@@ -102,6 +102,9 @@ async def step_phone_number(d: ProvisionDeps, tid: uuid.UUID) -> Outcome:
         return Outcome("waiting", "We set up your number once your plan is chosen.")
     if not can_buy_numbers(d.settings):
         return Outcome("waiting", "Number purchase is turned off on this server (RETELL_BUY_NUMBERS).")
+    cap = int(d.settings.RETELL_MAX_NUMBERS or 0)
+    if cap and await d.voice.retell.count_phone_numbers() >= cap:
+        return Outcome("waiting", "This server has reached its phone number limit (RETELL_MAX_NUMBERS).")
     codes = [int(c) for c in (tenant.onboarding or {}).get("area_codes") or []]
     res = await provision_tenant(d.voice, tid, area_codes=codes, buy_number=True)
     return Outcome("done", result={"e164": res.numbers[0] if res.numbers else None})

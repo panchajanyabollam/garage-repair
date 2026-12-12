@@ -21,6 +21,7 @@ module "stack" {
   # low cost: one small task each, no NAT, no WAF, single-AZ data, demo companies seeded
   seed_demo          = true
   retell_buy_numbers = var.retell_buy_numbers
+  retell_max_numbers = var.retell_max_numbers
 }
 
 output "url" {

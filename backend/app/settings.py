@@ -131,6 +131,9 @@ class Settings(BaseSettings):
     BILLING_GRACE_DAYS: int = 7  # dunning: past_due this long, then the tenant is paused
     # Buying real Retell numbers costs money: off unless explicitly enabled (fakes always "buy").
     RETELL_BUY_NUMBERS: bool = False
+    # Safety cap on numbers in the whole Retell account (0 = no cap). Staging sets it so a public signup
+    # page can't buy numbers past what was approved.
+    RETELL_MAX_NUMBERS: int = 0
     POSTMARK_SERVER_TOKEN: SecretStr | None = None
     POSTMARK_INBOUND_SECRET: SecretStr | None = None
     SMTP_URL: str = "smtp://localhost:1025"  # mailpit in dev

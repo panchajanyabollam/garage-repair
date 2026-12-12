@@ -33,6 +33,7 @@ class RetellAPI(Protocol):
     async def create_web_call(self, body: dict[str, Any]) -> dict[str, Any]: ...
     async def create_sms_chat(self, body: dict[str, Any]) -> dict[str, Any]: ...
     async def list_voices(self) -> list[dict[str, Any]]: ...
+    async def count_phone_numbers(self) -> int: ...
     async def delete_agent(self, agent_id: str) -> None: ...
     async def delete_retell_llm(self, llm_id: str) -> None: ...
     async def aclose(self) -> None: ...
@@ -109,6 +110,17 @@ class HttpRetellAPI:
     async def list_voices(self) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = await self._req("GET", "/list-voices")
         return out
+
+    async def count_phone_numbers(self) -> int:
+        """Numbers on the whole Retell account (GET /v2/list-phone-numbers, paginated)."""
+        total, key = 0, None
+        while True:
+            path = "/v2/list-phone-numbers?limit=1000" + (f"&pagination_key={key}" if key else "")
+            page: dict[str, Any] = await self._req("GET", path)
+            total += len(page.get("items") or [])
+            key = page.get("pagination_key")
+            if not page.get("has_more") or not key:
+                return total
 
     async def delete_agent(self, agent_id: str) -> None:
         await self._req("DELETE", f"/delete-agent/{agent_id}")

@@ -93,3 +93,9 @@
 | 2026-12-11 | 8 | Staging runs every worker queue plus the outbox relay in one task (`main_worker all`). | Cost; production can split later. |
 | 2026-12-11 | 8 | DB roles on RDS are created by `app.cli db-bootstrap` as the master user (passwords from the three DB URLs). Whether RDS lets the master user grant BYPASSRLS (admin_user) is confirmed on the first deploy. | No superuser on RDS. |
 | 2026-12-11 | 8 | Deploys use the AWS access keys from repo secrets (IAM user), state in S3 with native locking (no DynamoDB). | What Panchu set up; simplest. OIDC role later. |
+
+## 2026-12-12: real numbers on staging, capped
+Panchu approved buying one Retell number for staging. Staging now has `RETELL_BUY_NUMBERS=true` and
+`RETELL_MAX_NUMBERS` (a cap on numbers in the whole Retell account, counted with `GET /v2/list-phone-numbers`),
+so the public signup page can't buy more than approved. Stand-in (fake) billing may complete checkout on
+staging too (`fake_checkout_allowed`), never in production.

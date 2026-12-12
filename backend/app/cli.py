@@ -112,6 +112,9 @@ async def retell_check(args: argparse.Namespace) -> None:
     for name, passed, detail in res.steps:
         print(f"{'PASS' if passed else 'FAIL'}  {name}  {detail}")
     print("\nvoices (first 40):\n  " + "\n  ".join(res.voices))
+    deps = build_voice_deps(settings)
+    print(f"\nphone numbers on the Retell account: {await deps.retell.count_phone_numbers()}")
+    await deps.retell.aclose()
     sys.exit(0 if res.ok else 1)
 
 

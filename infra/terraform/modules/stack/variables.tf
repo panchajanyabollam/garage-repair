@@ -157,6 +157,12 @@ variable "retell_buy_numbers" {
   default = false
 }
 
+variable "retell_max_numbers" {
+  description = "Cap on phone numbers in the whole Retell account (0 = no cap)."
+  type        = number
+  default     = 0
+}
+
 variable "staff_sms_provider" {
   type    = string
   default = "none"

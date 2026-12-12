@@ -18,6 +18,7 @@ from pydantic import SecretStr
 from sqlalchemy import select
 
 from app.channels.voice.retell.router import build_voice_deps
+from app.core.api.v1.onboarding import fake_checkout_allowed
 from app.core.auth.clerk import ClerkVerifier
 from app.core.auth.resolvers import default_resolvers
 from app.core.config.effective import MemoryConfigCache
@@ -282,6 +283,32 @@ async def test_number_purchase_needs_explicit_switch(env):
     out = await run_provisioning(ProvisionDeps(voice=voice, email=FakeEmail()), tid)
     assert out["phone_number"] == "waiting" and not voice.retell.numbers
     assert "RETELL_BUY_NUMBERS" in (await step_rows(env, tid))["phone_number"].note
+
+
+async def test_number_cap_stops_purchases(env):
+    tid, auth = await dev_signup(env)
+    await pay(env, tid, auth, "tier1")
+    live = env["settings"].model_copy(
+        update={"USE_FAKES": False, "RETELL_BUY_NUMBERS": True, "RETELL_MAX_NUMBERS": 1}
+    )
+    retell = FakeRetellAPI()
+    retell.numbers["+14155550100"] = {"phone_number": "+14155550100"}  # the account already holds one
+    voice = dataclasses.replace(env["deps"].voice, settings=live, retell=retell)
+    out = await run_provisioning(ProvisionDeps(voice=voice, email=FakeEmail()), tid)
+    assert out["phone_number"] == "waiting" and len(retell.numbers) == 1
+    assert "RETELL_MAX_NUMBERS" in (await step_rows(env, tid))["phone_number"].note
+    # the cap allows the first number
+    del retell.numbers["+14155550100"]
+    await env["http"].post("/v1/onboarding/provisioning/retry", headers=auth)
+    out = await run_provisioning(ProvisionDeps(voice=voice, email=FakeEmail()), tid)
+    assert out["phone_number"] == "done" and len(retell.numbers) == 1
+
+
+def test_fake_checkout_never_in_production(env):
+    base = env["settings"].model_copy(update={"BILLING_BACKEND": "fake"})
+    assert fake_checkout_allowed(base.model_copy(update={"ENV": Env.staging}))
+    assert not fake_checkout_allowed(base.model_copy(update={"ENV": Env.production}))
+    assert not fake_checkout_allowed(base.model_copy(update={"BILLING_BACKEND": "stripe"}))
 
 
 async def test_webhook_signature_and_dedupe(env):

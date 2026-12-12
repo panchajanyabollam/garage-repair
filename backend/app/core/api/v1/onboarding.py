@@ -32,7 +32,7 @@ from app.core.services import onboarding as svc
 from app.core.services.errors import Invalid, NotFound
 from app.integrations.billing.stripe_api import BillingAPI, SignatureError, build_billing_api, verify_webhook
 from app.observability.logging import get_logger
-from app.settings import Settings
+from app.settings import Env, Settings
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/v1", tags=["onboarding"])
@@ -158,12 +158,17 @@ async def portal(request: Request, db: Db, tenant_id: TenantId) -> dict[str, str
     return {"url": url}
 
 
+def fake_checkout_allowed(settings: Settings) -> bool:
+    """Stand-in billing also runs on staging (Stripe isn't available yet); production never fakes payment."""
+    backend = settings.BILLING_BACKEND or ("fake" if settings.USE_FAKES else "stripe")
+    return backend == "fake" and settings.ENV != Env.production
+
+
 @router.post("/dev/billing/complete-checkout", response_model=OnboardingOut, dependencies=[Owner])
 async def dev_complete_checkout(request: Request, tenant_id: TenantId) -> dict[str, Any]:
     """Fake billing only: act as Stripe finishing Checkout (completed + trialing subscription)."""
     settings = _settings(request)
-    backend = settings.BILLING_BACKEND or ("fake" if settings.USE_FAKES else "stripe")
-    if backend != "fake" or not dev_session.enabled(settings):
+    if not fake_checkout_allowed(settings):
         raise HTTPException(404, "not found")
     engine = _engine(request)
     async with tenant_session(tenant_id, engine) as db:

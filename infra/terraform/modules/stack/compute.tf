@@ -130,6 +130,7 @@ locals {
     AUTH_DEV_LOGIN           = "false"
     CLERK_AUTHORIZED_PARTIES = jsonencode([local.url])
     RETELL_BUY_NUMBERS       = tostring(var.retell_buy_numbers)
+    RETELL_MAX_NUMBERS       = tostring(var.retell_max_numbers)
     STAFF_SMS_PROVIDER       = var.staff_sms_provider
     GIT_SHA                  = var.image_tag
   }, var.extra_env)

@@ -143,6 +143,9 @@ class FakeRetellAPI:
             "chat_status": "ongoing",
         }
 
+    async def count_phone_numbers(self) -> int:
+        return len(self.numbers)
+
     async def list_voices(self) -> list[dict[str, Any]]:
         return [
             {"voice_id": "retell-Cimo", "voice_name": "Cimo", "provider": "platform"},
