@@ -1,0 +1,78 @@
+name: Staging health check
+
+# Read-only look at the running staging stack: services, recent errors, scheduled jobs, call activity.
+# Run by hand ("Run workflow"), or by a push whose commit message contains [staging-check].
+# Changes nothing. Logs are already PII-redacted by the app.
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: How many hours of logs to read
+        default: "3"
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[staging-check]')
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
+      CLUSTER: doordesk-staging
+      HOURS: ${{ inputs.hours || '3' }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
+
+      - name: Services
+        run: |
+          aws ecs describe-services --cluster "$CLUSTER" \
+            --services doordesk-staging-api doordesk-staging-web doordesk-staging-worker \
+            --query 'services[].[serviceName,runningCount,desiredCount,deployments[0].rolloutState]' --output table
+          echo "stopped tasks (last hour):"
+          for s in api web worker; do
+            for t in $(aws ecs list-tasks --cluster "$CLUSTER" --service-name "doordesk-staging-$s" \
+                --desired-status STOPPED --query 'taskArns[:5]' --output text); do
+              aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$t" \
+                --query 'tasks[0].[group,stoppedAt,stoppedReason,containers[0].exitCode]' --output text
+            done
+          done
+
+      - name: Errors and warnings
+        run: |
+          since=$(( ($(date +%s) - HOURS * 3600) * 1000 ))
+          for g in api worker jobs migrate; do
+            echo "== /ecs/doordesk-staging-$g"
+            aws logs filter-log-events --log-group-name "/ecs/doordesk-staging-$g" --start-time "$since" \
+              --filter-pattern '?"\"level\": \"error\"" ?"\"level\": \"warning\"" ?Traceback ?ERROR' \
+              --query 'events[-40:].message' --output text 2>/dev/null | tr '\t' '\n' | cut -c1-400 || true
+          done
+
+      - name: Call and booking activity
+        run: |
+          since=$(( ($(date +%s) - HOURS * 3600) * 1000 ))
+          for g in api worker; do
+            echo "== /ecs/doordesk-staging-$g"
+            aws logs filter-log-events --log-group-name "/ecs/doordesk-staging-$g" --start-time "$since" \
+              --filter-pattern '?voice ?call ?booking ?summary ?email ?transfer ?onboarding ?provision' \
+              --query 'events[-80:].message' --output text 2>/dev/null | tr '\t' '\n' \
+              | grep -v '/healthz' | cut -c1-400 || true
+          done
+
+      - name: Scheduled jobs
+        run: |
+          aws scheduler list-schedules --name-prefix doordesk-staging \
+            --query 'Schedules[].[Name,State]' --output table
+          since=$(( ($(date +%s) - 24 * 3600) * 1000 ))
+          echo "job runs in the last 24 h (first log line of each):"
+          aws logs describe-log-streams --log-group-name /ecs/doordesk-staging-jobs \
+            --order-by LastEventTime --descending --max-items 15 \
+            --query 'logStreams[].[logStreamName,lastEventTimestamp]' --output text 2>/dev/null || echo "no job logs yet"
+          aws logs filter-log-events --log-group-name /ecs/doordesk-staging-jobs --start-time "$since" \
+            --query 'events[-30:].message' --output text 2>/dev/null | tr '\t' '\n' | cut -c1-300 || true
