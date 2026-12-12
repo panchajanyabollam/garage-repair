@@ -1,0 +1,148 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (ruff, mypy, pytest)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: doordesk
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d doordesk" --health-interval 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DOORDESK_INTEGRATION: "1"
+      DATABASE_URL: postgresql+asyncpg://app_user:app_user@localhost:5432/doordesk
+      DATABASE_ADMIN_URL: postgresql+asyncpg://admin_user:admin_user@localhost:5432/doordesk
+      DATABASE_MIGRATOR_URL: postgresql+asyncpg://migrator:migrator@localhost:5432/doordesk
+      REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv python install 3.12
+      - run: uv sync --frozen
+      - name: Create app DB role (same as local compose init)
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -d doordesk -f ../infra/docker/postgres/01-roles.sql
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy app
+      - name: Alembic migrations up, down, up, and no drift from models
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+          uv run alembic check
+      - run: uv run pytest --cov=app --cov-report=term-missing:skip-covered
+      - name: Coverage gate (85% on app/core and app/agent)
+        run: uv run coverage report --include='app/core/*,app/agent/*' --fail-under=85
+      - name: OpenAPI document is up to date (run `make openapi` if this fails)
+        run: |
+          uv run python -c "import json; from app.main_api import create_app; print(json.dumps(create_app(health_checks={}).openapi(), indent=2))" > ../docs/openapi.json
+          git diff --exit-code ../docs/openapi.json
+
+  frontend:
+    name: Frontend (eslint, tsc, vitest, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r lint
+      - run: pnpm -r typecheck
+      - run: pnpm -r test
+      - run: pnpm -r build
+
+  terraform:
+    name: Terraform (fmt, validate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+      - run: make tf-validate
+
+  stack:
+    name: Docker Compose stack (make up + health + browser tests)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: make up
+      - name: Integration tests against the running stack
+        # the stack's background consumers would race the tests for the same queue messages
+        run: |
+          docker compose stop relay worker provisioner
+          make test-integration
+          docker compose start relay worker provisioner
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Browser tests (Playwright, dashboards + tech app)
+        run: |
+          (cd frontend && pnpm install --frozen-lockfile && pnpm --filter @doordesk/web exec playwright install --with-deps chromium)
+          make e2e
+      - name: Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/apps/web/playwright-report
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+      - run: make down
+        if: always()
+
+  security:
+    name: Trivy filesystem scan (report only in phase 0)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy fs scan (CRITICAL/HIGH, fixed vulns only)
+        run: >-
+          docker run --rm -v "$PWD:/src" aquasec/trivy:0.58.1 fs
+          --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --exit-code 0
+          --skip-dirs /src/prototype /src

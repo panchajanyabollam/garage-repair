@@ -1,0 +1,18 @@
+# Layer 1 of the effective config (BUILD_SPEC 7.1): platform defaults, before pack, shape preset and tenant.
+settings:
+  agent_name: null
+  scheduling:
+    slot_windows: [["08:00", "10:00"], ["10:00", "12:00"], ["12:00", "14:00"], ["14:00", "16:00"], ["16:00", "18:00"]]
+    crew_capacity: 1
+    lead_time_min: 60
+    hold_ttl_s: 300
+  job_values_cents: {}
+  pack_overrides: {}
+policies:
+  transfer_policy: {ring_sequence: [oncall, owner], ring_timeout_s: 20, retries: 1, fallback: urgent_callback, whisper_message: true}
+  answer_policy: {mode: all, languages: [en, es]}
+  booking_policy: {allow_booking: true, require_confirmation: false, quote_prices: false, max_days_ahead: 14}
+  notify_policy: {call_summary: [email], urgent: [sms], recipients: [owner]}
+  calendar_policy: {source: builtin, travel_buffer_min: 0, per_technician_calendars: false}
+  recording_policy: {record: true, disclosure: auto_by_state, retention_days: 365}
+  view_policy: {layout: office_and_tech}

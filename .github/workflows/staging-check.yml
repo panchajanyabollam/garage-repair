@@ -1,0 +1,119 @@
+name: Staging health check
+
+# Read-only look at the running staging stack: services, recent errors, scheduled jobs, call activity.
+# Run by hand ("Run workflow"), or by a push whose commit message contains [staging-check].
+# Changes nothing. Logs are already PII-redacted by the app.
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: How many hours of logs to read
+        default: "3"
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[staging-check]')
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
+      CLUSTER: doordesk-staging
+      HOURS: ${{ inputs.hours || '3' }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
+
+      - name: Services
+        run: |
+          aws ecs describe-services --cluster "$CLUSTER" \
+            --services doordesk-staging-api doordesk-staging-web doordesk-staging-worker \
+            --query 'services[].[serviceName,runningCount,desiredCount,deployments[0].rolloutState]' --output table
+          echo "stopped tasks (last hour):"
+          for s in api web worker; do
+            for t in $(aws ecs list-tasks --cluster "$CLUSTER" --service-name "doordesk-staging-$s" \
+                --desired-status STOPPED --query 'taskArns[:5]' --output text); do
+              aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$t" \
+                --query 'tasks[0].[group,stoppedAt,stoppedReason,containers[0].exitCode]' --output text
+            done
+          done
+
+      - name: Errors and warnings
+        run: |
+          since=$(( ($(date +%s) - HOURS * 3600) * 1000 ))
+          for g in api worker jobs migrate; do
+            echo "== /ecs/doordesk-staging-$g"
+            aws logs filter-log-events --log-group-name "/ecs/doordesk-staging-$g" --start-time "$since" \
+              --filter-pattern '?"\"level\": \"error\"" ?"\"level\": \"warning\"" ?Traceback ?ERROR' \
+              --query 'events[-40:].message' --output text 2>/dev/null | tr '\t' '\n' | cut -c1-6000 || true
+          done
+
+      - name: Call and booking activity
+        run: |
+          since=$(( ($(date +%s) - HOURS * 3600) * 1000 ))
+          for g in api worker; do
+            echo "== /ecs/doordesk-staging-$g"
+            aws logs filter-log-events --log-group-name "/ecs/doordesk-staging-$g" --start-time "$since" \
+              --filter-pattern '?voice ?booking ?summary ?email ?transfer ?provision ?postcall ?notif ?agent.context' \
+              --query 'events[-80:].message' --output text 2>/dev/null | tr '\t' '\n' \
+              | grep -v '/healthz\|http.request\|GET /v1' | cut -c1-400 || true
+          done
+
+      - name: Scheduled jobs
+        run: |
+          aws scheduler list-schedules --name-prefix doordesk-staging \
+            --query 'Schedules[].[Name,State]' --output table
+          since=$(( ($(date +%s) - 24 * 3600) * 1000 ))
+          echo "job runs in the last 24 h (first log line of each):"
+          aws logs describe-log-streams --log-group-name /ecs/doordesk-staging-jobs \
+            --order-by LastEventTime --descending --max-items 15 \
+            --query 'logStreams[].[logStreamName,lastEventTimestamp]' --output text 2>/dev/null || echo "no job logs yet"
+          aws logs filter-log-events --log-group-name /ecs/doordesk-staging-jobs --start-time "$since" \
+            --query 'events[-30:].message' --output text 2>/dev/null | tr '\t' '\n' | cut -c1-300 || true
+          echo "job tasks (stopped, most recent):"
+          for t in $(aws ecs list-tasks --cluster "$CLUSTER" --family doordesk-staging-jobs --desired-status STOPPED \
+              --query 'taskArns[:5]' --output text); do
+            aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$t" \
+              --query 'tasks[0].[startedBy,stoppedAt,stoppedReason,containers[0].exitCode,containers[0].reason]' --output text
+          done
+          echo "scheduler metrics, last 6 h (sum):"
+          for m in InvocationAttemptCount TargetErrorCount TargetErrorThrottledCount InvocationDroppedCount InvocationThrottleCount; do
+            v=$(aws cloudwatch get-metric-statistics --namespace AWS/Scheduler --metric-name "$m" \
+              --start-time "$(date -u -d '-6 hours' +%FT%TZ)" --end-time "$(date -u +%FT%TZ)" --period 21600 \
+              --statistics Sum --query 'Datapoints[0].Sum' --output text)
+            echo "  $m: $v"
+          done
+
+      - name: Retell can reach us (WebSocket through CloudFront, webhooks reject unsigned calls)
+        run: |
+          host=$(aws cloudfront list-distributions \
+            --query "DistributionList.Items[?Comment=='doordesk-staging'].DomainName | [0]" --output text)
+          echo "host: $host"
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 --http1.1 \
+            -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+            -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' "https://$host/v1/voice/retell/llm/probe_call" || true)
+          echo "LLM WebSocket handshake: $code (101 = upgrade works)"
+          for p in events inbound; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' \
+              "https://$host/v1/voice/retell/$p")
+            echo "unsigned POST /v1/voice/retell/$p -> $c (401/403 = signature check on)"
+          done
+
+      - name: Which web build is served
+        run: |
+          host=$(aws cloudfront list-distributions \
+            --query "DistributionList.Items[?Comment=='doordesk-staging'].DomainName | [0]" --output text)
+          td=$(aws ecs describe-services --cluster "$CLUSTER" --services doordesk-staging-web --query 'services[0].taskDefinition' --output text)
+          echo "web image: $(aws ecs describe-task-definition --task-definition "$td" --query 'taskDefinition.containerDefinitions[0].image' --output text)"
+          curl -s "https://$host/signup" -D /tmp/h -o /tmp/signup.html; grep -i "^x-cache\|^age\|^cache-control" /tmp/h || true
+          found=0
+          for js in $(grep -o '/_next/static/[^"]*\.js' /tmp/signup.html | sort -u); do
+            if curl -s "https://$host$js" | grep -q "Talk to your AI"; then echo "button code in $js"; found=1; fi
+          done
+          echo "Talk to your AI in served JS: $found"

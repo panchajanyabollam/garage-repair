@@ -1,0 +1,10 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - unrs-resolver
+# eslint-config-next resolves its plugins from the project root.
+publicHoistPattern:
+  - "*eslint*"

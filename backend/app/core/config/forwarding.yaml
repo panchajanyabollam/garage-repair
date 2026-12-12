@@ -1,0 +1,46 @@
+# Call-forwarding codes for the owner's existing line (BUILD_SPEC 13 step 8). {n} = our DoorDesk number,
+# 10 digits. Checked 2026-12-11 against carrier help pages and call-forwarding guides (Verizon support,
+# 800.com carrier code list). Carriers change these rarely; the UI says to confirm with the carrier.
+carriers:
+  att:
+    name: AT&T (mobile)
+    kind: codes
+    all: "*21*{n}#"
+    no_answer: "*61*{n}#"
+    busy: "*67*{n}#"
+    unreachable: "*62*{n}#"
+    cancel_all: "#21#"
+    cancel_conditional: "##004#"
+  tmobile:
+    name: T-Mobile
+    kind: codes
+    all: "**21*{n}#"
+    no_answer: "**61*{n}#"
+    busy: "**67*{n}#"
+    unreachable: "**62*{n}#"
+    cancel_all: "##21#"
+    cancel_conditional: "##004#"
+  verizon:
+    name: Verizon (mobile)
+    kind: codes
+    all: "*72{n}"
+    no_answer: "*71{n}"  # Verizon's no-answer/busy code covers both
+    busy: "*71{n}"
+    cancel_all: "*73"
+    cancel_conditional: "*73"
+  ringcentral:
+    name: RingCentral
+    kind: settings
+    steps: "Admin Portal > Users > your user > Call Handling & Forwarding > add {n} as a forwarding number (all calls, or after the rings you choose)."
+  grasshopper:
+    name: Grasshopper
+    kind: settings
+    steps: "Grasshopper app > Settings > Call Forwarding > add {n} as a forwarding number and turn it on."
+  google_voice:
+    name: Google Voice
+    kind: settings
+    steps: "Google Voice only forwards to linked numbers it can verify. Use the 'call me to test' button, then in voice.google.com > Settings > Calls add {n} as a linked number; contact support if verification needs help."
+  other:
+    name: Other carrier or desk phone
+    kind: settings
+    steps: "Ask your phone provider to forward calls (all calls, or when busy / no answer) to {n}."

@@ -1,0 +1,82 @@
+[project]
+name = "doordesk-backend"
+version = "0.1.0"
+description = "DoorDesk: AI front office for garage door companies (API, agent, channels, workers)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "pydantic>=2.9",
+  "pydantic-settings>=2.6",
+  "sqlalchemy[asyncio]>=2.0.36",
+  "asyncpg>=0.30",
+  "alembic>=1.14",
+  "redis>=5.2",
+  "structlog>=24.4",
+  "sentry-sdk[fastapi]>=2.19",
+  "httpx>=0.28",
+  "pyyaml>=6.0",
+  "jsonschema>=4.23",
+  "pyjwt[crypto]>=2.10",
+  "langgraph>=1.3,<2",
+  "anthropic>=2.20,<3",
+  "openai>=3.66,<4",
+  "boto3>=1.40,<2",
+  "tzdata>=2026.6",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "pytest-cov>=6.0",
+  "ruff>=0.8",
+  "mypy>=1.13",
+  "types-pyyaml>=6.0",
+  "types-jsonschema>=4.23",
+  "boto3-stubs[pinpoint-sms-voice-v2,s3]>=1.40",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "S", "RUF"]
+ignore = ["S101"]  # asserts are fine in tests
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "E501"]  # fixtures and SSE payloads read better unwrapped
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+warn_unused_ignores = true
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["app.core.*", "app.agent.*"]
+strict = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = [
+  "integration: needs real Postgres/Redis (testcontainers or docker compose)",
+]
+
+[tool.coverage.run]
+source = ["app"]
+# SQLAlchemy async runs ORM code inside greenlets; without this coverage misses those lines.
+concurrency = ["greenlet", "thread"]
+
+[tool.coverage.report]
+skip_empty = true

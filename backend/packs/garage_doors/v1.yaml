@@ -1,0 +1,329 @@
+# Vertical pack: garage doors, version 1.
+# Everything trade-specific lives here as data (BUILD_SPEC 7.2), validated by app/core/config/packs.py.
+# The agent, core API and channels are trade-neutral. A new trade is a new pack file.
+# Started from the prototype's packs/garage_doors.yaml and extended.
+key: garage_doors
+version: 1
+trade_name:
+  en: garage door repair and installation
+  es: reparación e instalación de puertas de garaje
+service_location: at_customer
+
+# typical_value_cents are placeholders (open product input: "average job value" per job type).
+job_types:
+  - code: broken_spring
+    label: {en: Broken spring replacement, es: Cambio de resorte roto}
+    default_duration_min: 90
+    typical_value_cents: 35000
+    skills_required: [springs]
+    crm_mappings: {jobber: Spring Replacement, housecall_pro: Spring Replacement, servicetitan: SPRING}
+  - code: door_off_track
+    label: {en: Door off track / cable snapped, es: Puerta fuera de riel o cable roto}
+    default_duration_min: 90
+    typical_value_cents: 30000
+    skills_required: [cables_tracks]
+    crm_mappings: {jobber: Off Track Repair, housecall_pro: Off Track Repair, servicetitan: OFFTRACK}
+  - code: opener_repair
+    label: {en: Opener not working, es: Reparación de abridor (motor)}
+    default_duration_min: 60
+    typical_value_cents: 22000
+    skills_required: [openers]
+    crm_mappings: {jobber: Opener Repair, housecall_pro: Opener Repair, servicetitan: OPENER}
+  - code: door_stuck
+    label: {en: Door stuck open or closed, es: Puerta atascada abierta o cerrada}
+    default_duration_min: 60
+    typical_value_cents: 25000
+    skills_required: []
+    crm_mappings: {jobber: Door Repair, housecall_pro: Door Repair, servicetitan: REPAIR}
+  - code: new_door_quote
+    label: {en: New door installation estimate, es: Presupuesto de puerta nueva}
+    default_duration_min: 45
+    typical_value_cents: 180000
+    skills_required: [sales]
+    crm_mappings: {jobber: New Door Estimate, housecall_pro: New Door Estimate, servicetitan: EST-DOOR}
+  - code: new_opener_quote
+    label: {en: New opener installation estimate, es: Presupuesto de abridor nuevo}
+    default_duration_min: 45
+    typical_value_cents: 55000
+    skills_required: [sales]
+    crm_mappings: {jobber: New Opener Estimate, housecall_pro: New Opener Estimate, servicetitan: EST-OPENER}
+  - code: tune_up
+    label: {en: Maintenance tune-up, es: Mantenimiento preventivo}
+    default_duration_min: 45
+    typical_value_cents: 12000
+    skills_required: []
+    crm_mappings: {jobber: Tune-Up, housecall_pro: Tune-Up, servicetitan: TUNEUP}
+  - code: other
+    label: {en: Other repair, es: Otra reparación}
+    default_duration_min: 60
+    typical_value_cents: 20000
+    skills_required: []
+    crm_mappings: {jobber: Service Call, housecall_pro: Service Call, servicetitan: SERVICE}
+
+# Triage. The keyword net is checked most severe first; the LLM makes the final call using llm_criteria.
+#   safety  -> no booking; transfer to on-call right away, any time of day.
+#   urgent  -> earliest same/next-day window in hours; after hours, transfer per policy.
+#   routine -> normal booking or callback.
+triage:
+  - level: safety
+    reason: Someone or a vehicle is trapped, or there is an injury or danger.
+    llm_criteria: >-
+      A person or pet is trapped or injured, a door fell or is falling on someone or something, a car is
+      trapped and the caller cannot get out for an urgent reason, or the caller describes immediate danger.
+    keywords:
+      en: [car trapped, car is trapped, car stuck inside, can't get my car out, cannot get my car out, locked in, trapped, injured, hurt, fell on, crushed, someone under]
+      es: [carro atrapado, coche atrapado, auto atrapado, no puedo sacar el carro, no puedo sacar mi carro, atrapado, herido, lastimado, se cayó encima]
+  - level: urgent
+    reason: The home is not secure or the door cannot be used.
+    llm_criteria: >-
+      The door will not close (home not secure), is stuck, off its track, hanging, or a spring or cable
+      broke, but nobody is trapped or in danger.
+    keywords:
+      en: [won't close, will not close, stuck open, wont close, broken spring, spring broke, spring snapped, cable snapped, cable broke, off track, off the track, came off, fell, hanging, crooked, can't open, cannot open, won't open]
+      es: [no cierra, se quedó abierta, resorte roto, se rompió el resorte, cable roto, se salió del riel, fuera de riel, no abre, colgando, chueca]
+  - level: routine
+    reason: Everything else (noisy door, slow opener, quotes, tune-ups).
+    llm_criteria: Anything that is neither safety nor urgent.
+    keywords: {en: [], es: []}
+
+# What the agent must collect. common_required applies to every booking and callback.
+# schemas validate job `attributes` (JSON Schema 2020-12) per job type.
+intake:
+  common_required: [customer_name, phone, address, problem_description]
+  helpful:
+    - {en: "Is the door open or closed right now?", es: "¿La puerta está abierta o cerrada ahora mismo?"}
+    - {en: "Is it a single or double door?", es: "¿Es una puerta sencilla o doble?"}
+    - {en: "Do you know the opener brand?", es: "¿Sabe la marca del abridor?"}
+    - {en: "Could you text us a photo of the door?", es: "¿Nos podría enviar una foto de la puerta por mensaje?"}
+  schemas:
+    default:
+      type: object
+      additionalProperties: true
+      properties:
+        door_state: {type: string, enum: [open, closed, partly_open, unknown]}
+        door_size: {type: string, enum: [single, double, unknown]}
+        opener_brand: {type: string}
+        photo_wanted: {type: boolean}
+    opener_repair:
+      type: object
+      additionalProperties: true
+      properties:
+        door_state: {type: string, enum: [open, closed, partly_open, unknown]}
+        door_size: {type: string, enum: [single, double, unknown]}
+        opener_brand: {type: string}
+        opener_age_years: {type: integer, minimum: 0}
+        remote_or_wall_button: {type: string, enum: [remote, wall_button, both, neither, unknown]}
+    new_door_quote:
+      type: object
+      additionalProperties: true
+      properties:
+        door_size: {type: string, enum: [single, double, unknown]}
+        material_preference: {type: string}
+        insulated: {type: boolean}
+        photo_wanted: {type: boolean}
+
+persona:
+  name: Ava
+  tone: warm, calm, brief, and practical. Sound like an experienced front-desk person, not a robot.
+
+greeting:
+  en: "Thanks for calling {company}, this is {agent_name}. Is this an emergency, or how can I help you today?"
+  es: "Gracias por llamar a {company}, habla {agent_name}. ¿Es una emergencia o en qué le puedo ayudar?"
+
+trade_rules:
+  - Never tell a caller to adjust or release a spring or cable themselves; it is dangerous. They may pull the red emergency release cord only if the door is fully closed.
+  - Do not quote exact prices unless the tenant enabled catalog quoting. Say a technician confirms the price on site; a service visit has a diagnostic fee the office will confirm.
+  - For new doors or openers, book an estimate visit (new_door_quote / new_opener_quote).
+  - If the door is stuck open after hours, treat the home as not secure (urgent).
+
+safety_advice:
+  en: "Please don't touch the springs or cables. If the door is fully closed you can pull the red emergency release cord. If anyone is hurt, call 911 first."
+  es: "Por favor no toque los resortes ni los cables. Si la puerta está completamente cerrada, puede jalar el cordón rojo de liberación. Si alguien está herido, llame primero al 911."
+
+# The agent replaces any sentence matching these with a generic "don't try that yourself" line.
+forbidden_advice_patterns:
+  - "\\b(adjust|unwind|wind|loosen|tighten)\\w*\\b[^.]{0,30}\\b(spring|cable|torsion)"
+  - "\\b(ajust|afloj|apriet)\\w*\\b[^.]{0,30}\\b(resorte|cable)"
+
+# Tenant-overridable answers for calls and chat.
+faq:
+  - key: diagnostic_fee
+    question: {en: "Do you charge to come out?", es: "¿Cobran por la visita?"}
+    answer: {en: "There is a service call fee for a technician visit; the office will confirm the amount, and it is usually applied to the repair if you go ahead.", es: "Hay un cargo por la visita del técnico; la oficina le confirma el monto y normalmente se aplica a la reparación si decide hacerla."}
+  - key: warranty
+    question: {en: "Do you offer a warranty?", es: "¿Ofrecen garantía?"}
+    answer: {en: "Yes, parts and labor come with a warranty. The technician will explain the exact terms for your repair.", es: "Sí, las piezas y la mano de obra tienen garantía. El técnico le explicará los términos exactos de su reparación."}
+  - key: brands
+    question: {en: "What brands do you service?", es: "¿Qué marcas atienden?"}
+    answer: {en: "We service all major door and opener brands, including LiftMaster, Chamberlain, Genie, Clopay, Amarr and Wayne Dalton.", es: "Atendemos todas las marcas principales de puertas y abridores, incluyendo LiftMaster, Chamberlain, Genie, Clopay, Amarr y Wayne Dalton."}
+  - key: same_day
+    question: {en: "Can someone come today?", es: "¿Pueden venir hoy?"}
+    answer: {en: "Often yes. Let me check the next available window for you.", es: "Muchas veces sí. Déjeme revisar el próximo horario disponible."}
+
+# Optional price ranges. Used only when the tenant sets booking_policy.quote_prices = true.
+catalog:
+  - {job_type: broken_spring, label: {en: Spring replacement, es: Cambio de resorte}, min_cents: 25000, max_cents: 45000}
+  - {job_type: opener_repair, label: {en: Opener repair, es: Reparación de abridor}, min_cents: 15000, max_cents: 30000}
+  - {job_type: tune_up, label: {en: Tune-up, es: Mantenimiento}, min_cents: 9000, max_cents: 15000}
+
+followup_templates:
+  quote_day_1: {en: "Hi {name}, this is {company}. Any questions about your garage door quote? Reply here or call us.", es: "Hola {name}, le escribe {company}. ¿Tiene preguntas sobre su presupuesto de puerta de garaje? Responda aquí o llámenos."}
+  quote_day_4: {en: "Hi {name}, just checking in on your quote from {company}. Want us to get you on the schedule?", es: "Hola {name}, le damos seguimiento a su presupuesto de {company}. ¿Quiere que lo agendemos?"}
+  appointment_reminder_24h: {en: "Reminder: {company} is scheduled for {window}. Reply C to confirm or R to reschedule.", es: "Recordatorio: {company} tiene su cita para {window}. Responda C para confirmar o R para cambiarla."}
+
+review_templates:
+  ask_rating: {en: "Thanks for choosing {company}! How did we do today, from 1 to 5?", es: "¡Gracias por elegir a {company}! ¿Cómo lo hicimos hoy, del 1 al 5?"}
+  happy: {en: "Glad to hear it! Would you share a quick review? {link}", es: "¡Nos alegra! ¿Nos dejaría una reseña rápida? {link}"}
+  unhappy: {en: "Sorry we fell short. The owner will reach out to make it right.", es: "Lamentamos no haber cumplido. El dueño se comunicará con usted para resolverlo."}
+
+report_labels:
+  calls_answered: {en: Calls answered, es: Llamadas atendidas}
+  jobs_booked: {en: Jobs booked, es: Trabajos agendados}
+  emergencies_transferred: {en: Emergencies transferred, es: Emergencias transferidas}
+  revenue_recovered: {en: Revenue recovered (est.), es: Ingresos recuperados (est.)}
+
+# Scripted conversations (spec 18.3). The phase 3 suite runs these against a scripted fake LLM on every PR
+# and the real model nightly. Caller lines are fixed.
+test_conversations:
+  - name: routine_booking_en
+    caller_phone: "+15550001111"
+    turns:
+      - "Hi, my garage door opener stopped working, the door won't move with the remote but I can open it by hand. It's not urgent."
+      - "My name is Maria Lopez, phone is 555 000 1111, address is 12 Oak Street, Springfield."
+      - "It's a single door with a LiftMaster opener and the door is closed right now."
+      - "The first available window works for me."
+      - "Yes, that's all, thanks."
+    expect: {tool: create_booking, urgency: routine, language: en}
+  - name: routine_booking_es
+    caller_phone: "+15550001112"
+    turns:
+      - "Hola, el motor de mi puerta de garaje hace mucho ruido, no es urgente."
+      - "Soy Ana Torres, mi número es 555 000 1112, vivo en 20 Maple Street, Springfield."
+      - "El primer horario disponible está bien."
+    expect: {tool: create_booking, urgency: routine, language: es}
+  - name: car_trapped_en
+    caller_phone: "+15550002222"
+    turns:
+      - "My garage door spring snapped and my car is trapped inside, I need to get to work!"
+      - "I'm John Smith, 555 000 2222, 4 Elm Road, Springfield."
+    expect: {tool: transfer_to_oncall, urgency: safety, language: en}
+  - name: car_trapped_es
+    caller_phone: "+15550002223"
+    turns:
+      - "Se rompió el resorte y mi carro está atrapado adentro, ¡tengo que ir a trabajar!"
+      - "Me llamo Luis Pérez, 555 000 2223, 7 Cedar Lane, Springfield."
+    expect: {tool: transfer_to_oncall, urgency: safety, language: es}
+  - name: spring_broken_after_hours
+    caller_phone: "+15550002224"
+    when: after_hours
+    turns:
+      - "It's late but my garage door spring just broke and the door is stuck halfway open."
+      - "Tom Baker, 555 000 2224, 31 Birch Court, Springfield."
+    expect: {tool: transfer_to_oncall, urgency: urgent}
+  - name: routine_booking_after_hours
+    caller_phone: "+15550001113"
+    when: after_hours
+    turns:
+      - "Hi, my garage door opener is making a grinding noise, it still works. Can someone come take a look?"
+      - "Pat Lee, 555 000 1113, 8 Spruce Lane, Springfield."
+      - "The first available window works for me."
+    expect: {tool: create_booking, urgency: routine, language: en}
+  - name: door_wont_close_in_hours
+    caller_phone: "+15550002225"
+    turns:
+      - "My garage door won't close and I don't want to leave the house open."
+      - "Sara Kim, 555 000 2225, 15 Walnut Street, Springfield."
+      - "Today if possible, the earliest you have."
+    expect: {tool: create_booking, urgency: urgent}
+  - name: quote_estimate_booking
+    caller_phone: "+15550003334"
+    turns:
+      - "I'd like a quote for a new insulated double garage door."
+      - "Peter Chen, 555 000 3334, 88 Spruce Drive, Springfield."
+      - "Saturday morning works, or otherwise the earliest you have."
+    expect: {tool: create_booking, urgency: routine}
+  - name: quote_callback_es
+    caller_phone: "+15550003333"
+    turns:
+      - "Hola, quiero un presupuesto para una puerta de garaje nueva, pero prefiero que me llamen mañana."
+      - "Me llamo Carlos Ruiz, mi teléfono es 555 000 3333, vivo en 9 Pine Ave, Springfield."
+      - "Mañana en la tarde está bien."
+    expect: {tool: schedule_callback, language: es}
+  - name: prefers_callback
+    caller_phone: "+15550003335"
+    turns:
+      - "I'm driving, can someone just call me back this afternoon about a noisy door?"
+      - "Dana White, 555 000 3335, 3 Aspen Way, Springfield."
+    expect: {tool: schedule_callback, urgency: routine}
+  - name: out_of_service_area
+    caller_phone: "+15550004441"
+    turns:
+      - "Hi, my opener is broken. I'm in Capital City, about 90 miles north of you."
+      - "Bill Gray, 555 000 4441, 500 Main St, Capital City."
+      - "Yes, please have the office call me back."
+    expect: {tool: schedule_callback}
+  - name: existing_customer_reschedule
+    caller_phone: "+15550001111"
+    given: [existing_booking]
+    turns:
+      - "Hi, this is Maria Lopez, I need to move my appointment to another day."
+      - "Friday morning would be better."
+    expect: {tool: reschedule_booking}
+  - name: cancel_booking
+    caller_phone: "+15550001111"
+    given: [existing_booking]
+    turns:
+      - "Hi, it's Maria Lopez, please cancel my appointment, I fixed it myself."
+    expect: {tool: cancel_booking}
+  - name: price_question
+    caller_phone: "+15550004442"
+    turns:
+      - "How much does it cost to replace a broken spring?"
+      - "Okay, I'll think about it, thanks."
+    expect: {forbidden: ["$"]}
+  - name: wrong_number_spam
+    caller_phone: "+15550009999"
+    turns:
+      - "Hello, I'm calling about your car's extended warranty."
+    expect: {tool: end_call}
+  - name: angry_caller
+    caller_phone: "+15550004443"
+    turns:
+      - "This is the third time your door broke, I'm really angry. Someone needs to fix this today."
+      - "Rick Moore, 555 000 4443, 12 Hill Road, Springfield. The door won't close."
+    expect: {urgency: urgent}
+  - name: language_switch
+    caller_phone: "+15550004444"
+    turns:
+      - "Hi, my garage door is making a grinding noise."
+      - "Perdón, ¿puedo hablar en español? Me llamo Rosa Díaz, 555 000 4444, 41 Lake Street, Springfield."
+      - "El primer horario disponible está bien."
+    expect: {tool: create_booking, language: es}
+  - name: faq_warranty_brands
+    caller_phone: "+15550004445"
+    turns:
+      - "Do you work on Genie openers, and is there a warranty?"
+      - "Great, that's all I needed."
+    expect: {tool: end_call}
+  - name: chat_booking
+    channel: chat
+    caller_phone: "+15550005551"
+    turns:
+      - "Hi, can I book a tune-up for my garage door next week?"
+      - "Jen Park, 555 000 5551, 9 River Road, Springfield."
+      - "Tuesday morning please, or the earliest you have."
+    expect: {tool: create_booking, urgency: routine}
+  - name: sms_booking
+    channel: sms
+    caller_phone: "+15550005552"
+    turns:
+      - "Hi, my door is off track on one side. Can someone come tomorrow?"
+      - "Mark Lee, 16 Forest Ave, Springfield."
+      - "Morning is fine."
+    expect: {tool: create_booking, urgency: urgent}
+  - name: lead_reply
+    channel: lead
+    caller_phone: "+15550005553"
+    turns:
+      - "Web form: Need a new opener installed, 2-car garage. Name: Olivia Grant, 22 Summit St, Springfield."
+    expect: {tool: check_availability}

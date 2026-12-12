@@ -1,0 +1,58 @@
+name: Retell contract check
+
+# Validates every Retell API call DoorDesk makes against the real API with the RETELL_API_KEY secret:
+# creates and updates the demo tenant's agents (no phone number is bought), lists calls, then deletes
+# everything it created. Run by hand, or by a push whose commit message contains [retell-check].
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  retell:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[retell-check]')
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: doordesk
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql+asyncpg://app_user:app_user@localhost:5432/doordesk
+      DATABASE_ADMIN_URL: postgresql+asyncpg://admin_user:admin_user@localhost:5432/doordesk
+      DATABASE_MIGRATOR_URL: postgresql+asyncpg://migrator:migrator@localhost:5432/doordesk
+      USE_FAKES: "false"
+      LLM_PROVIDER: fake
+      RETELL_API_KEY: ${{ secrets.RETELL_API_KEY }}
+      RETELL_LLM_WS_URL: wss://contract-check.invalid/v1/voice/retell/llm
+      RETELL_EVENTS_URL: https://contract-check.invalid/v1/voice/retell/events
+      RETELL_INBOUND_URL: https://contract-check.invalid/v1/voice/retell/inbound
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip without a Retell key
+        id: gate
+        run: |
+          if [ -z "$RETELL_API_KEY" ]; then echo "No RETELL_API_KEY secret; skipping."; echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: astral-sh/setup-uv@v6
+        if: steps.gate.outputs.run == 'true'
+      - if: steps.gate.outputs.run == 'true'
+        run: uv python install 3.12 && uv sync --frozen
+      - if: steps.gate.outputs.run == 'true'
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -d doordesk -f ../infra/docker/postgres/01-roles.sql
+          uv run alembic upgrade head
+          uv run python -m app.core.seed
+      - name: Check Retell API contract
+        if: steps.gate.outputs.run == 'true'
+        run: uv run python -m app.cli retell-check --tenant acme

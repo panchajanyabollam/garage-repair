@@ -1,0 +1,193 @@
+name: Deploy (reusable)
+
+# Build -> push to ECR -> infra + migrate task -> roll services (ECS circuit breaker rolls back a bad
+# version) -> smoke test. Called by deploy-staging.yml and deploy-prod.yml.
+# Needs repo secrets AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (AWS_REGION optional, default us-east-1).
+# Terraform state: S3 bucket doordesk-tfstate-<account id> (created on first run), native S3 locking.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}  # production: required reviewers = deploy approval
+    timeout-minutes: 60
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      TAG: ${{ github.sha }}
+      AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
+      TF_IN_AUTOMATION: "1"
+      TF_VAR_image_tag: ${{ github.sha }}
+      # Sender for SES email: repo variables (or secrets), so no personal address lives in the repo.
+      TF_VAR_email_from: ${{ vars.EMAIL_FROM || secrets.EMAIL_FROM || 'DoorDesk <calls@doordesk.example>' }}
+      TF_VAR_ses_identity: ${{ vars.SES_IDENTITY || secrets.SES_IDENTITY }}
+      TF_VAR_alarm_emails: ${{ secrets.ALARM_EMAIL && format('["{0}"]', secrets.ALARM_EMAIL) || '[]' }}
+    defaults:
+      run:
+        working-directory: infra/terraform/envs/${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Need AWS keys
+        working-directory: .
+        env:
+          HAS_KEY: ${{ secrets.AWS_ACCESS_KEY_ID != '' }}
+        run: |
+          if [ "$HAS_KEY" != "true" ]; then echo "::error::Add AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY repo secrets"; exit 1; fi
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+
+      - name: Terraform state bucket (first run creates it)
+        run: |
+          account=$(aws sts get-caller-identity --query Account --output text)
+          bucket="doordesk-tfstate-${account}"
+          echo "STATE_BUCKET=$bucket" >> "$GITHUB_ENV"
+          if ! aws s3api head-bucket --bucket "$bucket" 2>/dev/null; then
+            if [ "$AWS_REGION" = "us-east-1" ]; then aws s3api create-bucket --bucket "$bucket";
+            else aws s3api create-bucket --bucket "$bucket" --create-bucket-configuration LocationConstraint="$AWS_REGION"; fi
+            aws s3api put-bucket-versioning --bucket "$bucket" --versioning-configuration Status=Enabled
+            aws s3api put-public-access-block --bucket "$bucket" --public-access-block-configuration \
+              BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+          fi
+      - name: Terraform init
+        run: |
+          terraform init -input=false -backend-config="bucket=$STATE_BUCKET" \
+            -backend-config="key=$ENVIRONMENT/terraform.tfstate" -backend-config="region=$AWS_REGION" \
+            -backend-config="use_lockfile=true" -backend-config="encrypt=true"
+
+      - name: Image repositories
+        run: terraform apply -input=false -auto-approve -target=module.stack.aws_ecr_repository.this
+      - name: Build and push images
+        working-directory: .
+        env:
+          CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
+        run: |
+          ecr=$(terraform -chdir=infra/terraform/envs/$ENVIRONMENT output -json ecr)
+          registry=$(echo "$ecr" | jq -r .api | cut -d/ -f1)
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          for img in api worker web; do
+            repo=$(echo "$ecr" | jq -r ".$img")
+            if aws ecr describe-images --repository-name "${repo#*/}" --image-ids imageTag="$TAG" >/dev/null 2>&1; then
+              echo "$img:$TAG already pushed"; continue
+            fi
+            case $img in
+              web) docker build -f infra/docker/web.Dockerfile --build-arg GIT_SHA="$TAG" \
+                     --build-arg CLERK_PUBLISHABLE_KEY="$CLERK_PUBLISHABLE_KEY" -t "$repo:$TAG" frontend ;;
+              *)   docker build -f "infra/docker/$img.Dockerfile" --build-arg GIT_SHA="$TAG" -t "$repo:$TAG" backend ;;
+            esac
+            docker push "$repo:$TAG"
+          done
+
+      - name: Infrastructure for the migration (network, database, redis, secrets, edge)
+        run: terraform apply -input=false -auto-approve -target=module.stack.module.migrate -target=module.stack.module.secrets
+      - name: Third-party keys -> Secrets Manager
+        env:
+          RETELL_API_KEY: ${{ secrets.RETELL_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          RETELL_SMS_NOTIFY_AGENT_ID: ${{ secrets.RETELL_SMS_NOTIFY_AGENT_ID }}
+        run: |
+          name=$(terraform output -json migrate | jq -r .external_secret_name)
+          python3 ../../../../scripts/merge_external_secrets.py "$name" RETELL_API_KEY ANTHROPIC_API_KEY \
+            OPENAI_API_KEY CLERK_PUBLISHABLE_KEY CLERK_SECRET_KEY STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET \
+            SENTRY_DSN RETELL_SMS_NOTIFY_AGENT_ID
+      - name: Migrate (db roles, alembic, seed)
+        run: |
+          m=$(terraform output -json migrate)
+          cluster=$(echo "$m" | jq -r .cluster)
+          net=$(echo "$m" | jq -c '{awsvpcConfiguration: {subnets: .subnets, securityGroups: [.security_group], assignPublicIp: "ENABLED"}}')
+          arn=$(aws ecs run-task --cluster "$cluster" --launch-type FARGATE \
+                --task-definition "$(echo "$m" | jq -r .task_definition)" \
+                --network-configuration "$net" --query 'tasks[0].taskArn' --output text)
+          echo "migrate task: $arn"
+          aws ecs wait tasks-stopped --cluster "$cluster" --tasks "$arn"
+          code=$(aws ecs describe-tasks --cluster "$cluster" --tasks "$arn" --query 'tasks[0].containers[0].exitCode' --output text)
+          group="/ecs/doordesk-$ENVIRONMENT-migrate"
+          aws logs tail "$group" --since 30m | tail -40 || true
+          if [ "$code" != "0" ]; then
+            aws ecs describe-tasks --cluster "$cluster" --tasks "$arn" --query 'tasks[0].[stoppedReason,containers[0].reason]'
+            echo "::error::migration failed (exit $code)"; exit 1
+          fi
+
+      - name: Roll out services, schedules, alarms
+        run: terraform apply -input=false -auto-approve
+      - name: Wait for a healthy rollout (failed rollouts roll back automatically)
+        run: |
+          cluster=$(terraform output -json migrate | jq -r .cluster)
+          services=$(terraform output -json services | jq -r '.[]')
+          # ECS's own waiter gives up after 10 minutes; a rollout with draining and the circuit breaker can
+          # take longer. Poll the deployments' rollout state for up to 25 minutes instead.
+          bad=1
+          for i in $(seq 1 75); do
+            pending=0; failed=0
+            for s in $services; do
+              state=$(aws ecs describe-services --cluster "$cluster" --services "$s" \
+                --query 'services[0].deployments[?status==`PRIMARY`].rolloutState' --output text)
+              case "$state" in COMPLETED) ;; FAILED) failed=1 ;; *) pending=1 ;; esac
+            done
+            [ $failed = 1 ] && { echo "::error::a rollout failed (rolled back)"; break; }
+            [ $pending = 0 ] && { bad=0; break; }
+            sleep 20
+          done
+          for s in $services; do
+            echo "$s: $(aws ecs describe-services --cluster "$cluster" --services "$s" \
+              --query 'services[0].deployments[?status==`PRIMARY`].[rolloutState,taskDefinition]' --output text)"
+          done
+          # a rolled-back service is COMPLETED on the old task definition: check the image tag too
+          for s in $services; do
+            td=$(aws ecs describe-services --cluster "$cluster" --services "$s" --query 'services[0].taskDefinition' --output text)
+            img=$(aws ecs describe-task-definition --task-definition "$td" --query 'taskDefinition.containerDefinitions[0].image' --output text)
+            case "$img" in *":$TAG") ;; *) echo "::error::$s is running $img (rolled back?)"; bad=1 ;; esac
+          done
+          exit $bad
+      - name: Smoke test
+        run: |
+          url=$(terraform output -raw url)
+          for path in /healthz /readyz /login; do
+            for i in $(seq 1 20); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "$url$path") && [ "$code" = 200 ] && break
+              sleep 15
+            done
+            echo "$path -> $code"; [ "$code" = 200 ] || exit 1
+          done
+          # Redirects (Clerk's sign-in handshake) must point at the public URL, never the internal ALB.
+          if curl -s -o /dev/null -D - "$url/signup" | grep -i '^location:.*elb\.amazonaws\.com'; then
+            echo "::error::the app redirects to the internal load balancer address"; exit 1
+          fi
+          echo "### $ENVIRONMENT is live: $url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Why did it fail? (stopped tasks and recent logs)
+        if: failure()
+        run: |
+          cluster=$(terraform output -json migrate | jq -r .cluster) || exit 0
+          for s in $(terraform output -json services | jq -r '.[]'); do
+            echo "== $s"
+            aws ecs describe-services --cluster "$cluster" --services "$s" \
+              --query 'services[0].events[:5].message' --output text || true
+            for t in $(aws ecs list-tasks --cluster "$cluster" --service-name "$s" --desired-status STOPPED \
+                --query 'taskArns[:3]' --output text); do
+              aws ecs describe-tasks --cluster "$cluster" --tasks "$t" \
+                --query 'tasks[0].[stoppedReason,containers[].[name,exitCode,reason]]' --output text || true
+            done
+            aws logs tail "/ecs/$s" --since 30m | tail -40 || true
+          done

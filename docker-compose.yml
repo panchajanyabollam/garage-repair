@@ -1,0 +1,127 @@
+# Local stack: `make up`. Everything runs with fakes (USE_FAKES=true); no paid account needed.
+name: doordesk
+
+x-backend-env: &backend-env
+  ENV: local
+  LOG_LEVEL: INFO
+  USE_FAKES: "true"
+  DATABASE_URL: postgresql+asyncpg://app_user:app_user@postgres:5432/doordesk
+  DATABASE_ADMIN_URL: postgresql+asyncpg://admin_user:admin_user@postgres:5432/doordesk
+  DATABASE_MIGRATOR_URL: postgresql+asyncpg://migrator:migrator@postgres:5432/doordesk
+  REDIS_URL: redis://redis:6379/0
+  QUEUE_BACKEND: redis
+  AWS_ENDPOINT_URL: http://localstack:4566
+  AWS_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+  S3_BUCKET: doordesk-local
+  SMTP_URL: smtp://mailpit:1025
+  EMAIL_BACKEND: smtp
+  RECORDING_URLS: proxy  # the browser can't reach localstack's hostname; the API serves signed links
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: doordesk
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/docker/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d doordesk"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  localstack:
+    image: localstack/localstack:4.0
+    environment:
+      SERVICES: s3,sqs
+    ports: ["4566:4566"]
+    volumes:
+      - ./infra/docker/localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:4566/_localstack/health | grep -q '\"s3\": \"\\(running\\|available\\)\"'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports: ["1025:1025", "8025:8025"]
+
+  migrate:
+    # One-shot: apply migrations, then load the demo tenants (idempotent). Local only.
+    build:
+      context: ./backend
+      dockerfile: ../infra/docker/api.Dockerfile
+    command: ["sh", "-c", "alembic upgrade head && python -m app.core.seed"]
+    environment: *backend-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: ../infra/docker/api.Dockerfile
+    environment: *backend-env
+    ports: ["8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: ../infra/docker/worker.Dockerfile
+    command: ["system"]
+    environment: *backend-env
+    depends_on:
+      redis: { condition: service_healthy }
+
+  provisioner:
+    # Onboarding steps for new companies (agents, number, welcome email, go-live). Stand-in Retell locally.
+    build:
+      context: ./backend
+      dockerfile: ../infra/docker/worker.Dockerfile
+    command: ["provisioner"]
+    environment: *backend-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  relay:
+    # Outbox relay: domain events -> worker queues.
+    build:
+      context: ./backend
+      dockerfile: ../infra/docker/worker.Dockerfile
+    command: ["outbox_relay"]
+    environment: *backend-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: ../infra/docker/web.Dockerfile
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      API_INTERNAL_URL: http://api:8000  # /v1/* is proxied here (same origin for the browser)
+    ports: ["3000:3000"]
+    depends_on: [api]
+
+volumes:
+  pgdata:

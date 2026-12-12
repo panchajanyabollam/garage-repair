@@ -1,0 +1,16 @@
+name: Deploy production
+
+# Production deploys only through this pipeline. The job runs in the GitHub environment "production":
+# add required reviewers there (Settings > Environments) so every deploy waits for an approval.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+    secrets: inherit

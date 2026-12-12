@@ -1,0 +1,29 @@
+name: Clerk key check
+
+# Read-only check of the CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY secrets: signing keys reachable, both
+# keys from the same Clerk application, Organizations enabled. Creates nothing. Run by hand, or by a push
+# whose commit message contains [clerk-check].
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  clerk:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[clerk-check]')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv python install 3.12 && uv sync --frozen
+      - name: Check Clerk keys
+        run: uv run python -m app.cli clerk-check
