@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from pydantic import SecretStr
 from sqlalchemy import select
 
+from app.channels.voice.retell.agent_provisioner import unassign_number
 from app.channels.voice.retell.router import build_voice_deps
 from app.core.api.v1.onboarding import fake_checkout_allowed
 from app.core.auth.clerk import ClerkVerifier
@@ -26,6 +27,7 @@ from app.core.db.session import tenant_session
 from app.core.models import Call, Plan, ProvisioningStep, Tenant, User
 from app.core.services import billing
 from app.core.services.holds import MemoryHoldStore
+from app.core.services.telephony import resolve_number
 from app.integrations.fakes.billing import FakeStripeAPI
 from app.integrations.fakes.messaging import FakeEmail
 from app.integrations.fakes.retell import FakeRetellAPI
@@ -394,6 +396,13 @@ async def test_adopts_unassigned_account_number_before_buying(env):
     await pay(env, tid2, auth2, "tier1")
     out2 = await run_provisioning(ProvisionDeps(voice=voice, email=FakeEmail()), tid2)
     assert out2["phone_number"] == "waiting" and len(retell.numbers) == 1
+    # move the number: the first company gives it up (kept in Retell), the second adopts it, nothing bought
+    assert await unassign_number(voice, "+14155550123") == tid
+    assert not retell.numbers["+14155550123"]["inbound_agents"]
+    out3 = await run_provisioning(ProvisionDeps(voice=voice, email=FakeEmail()), tid2)
+    assert out3["phone_number"] == "done" and list(retell.numbers) == ["+14155550123"]
+    route = await resolve_number("+14155550123", env["deps"].voice.engine)
+    assert route is not None and route.tenant_id == tid2
 
 
 def test_fake_checkout_never_in_production(env):

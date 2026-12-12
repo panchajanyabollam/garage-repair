@@ -233,3 +233,17 @@ async def release_number(deps: VoiceDeps, tenant_id: uuid.UUID, e164: str) -> No
     await deps.retell.delete_phone_number(e164)
     async with tenant_session(tenant_id, deps.engine) as db:
         await telephony.upsert_number(db, tenant_id, e164, {"status": "released"})
+
+
+async def unassign_number(deps: VoiceDeps, e164: str) -> uuid.UUID | None:
+    """Take a number away from its company without deleting it from Retell: it stays on the account,
+    answered by no agent, so the next company that signs up adopts it (RETELL_ADOPT_UNASSIGNED_NUMBERS)
+    instead of buying one. Returns the company that had it, or None if no company had it."""
+    route = await telephony.resolve_number(e164, deps.engine)
+    await deps.retell.update_phone_number(e164, {"inbound_agents": None, "outbound_agents": None})
+    if route is None:
+        return None
+    async with tenant_session(route.tenant_id, deps.engine) as db:
+        await telephony.upsert_number(db, route.tenant_id, e164, {"status": "released"})
+    log.info("voice.number_unassigned", tenant_id=str(route.tenant_id))
+    return route.tenant_id

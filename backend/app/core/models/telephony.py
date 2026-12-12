@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Integer, SmallInteger, String, Text
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, SmallInteger, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -15,7 +15,14 @@ from app.core.db.base import Base, IdMixin, TenantMixin
 
 class PhoneNumber(IdMixin, TenantMixin, Base):
     __tablename__ = "phone_numbers"
-    e164: Mapped[str] = mapped_column(String(20), unique=True)  # a number routes to exactly one tenant
+    # A live number routes to exactly one tenant. Released rows stay as history, so a number can move
+    # to another company (unassign -> adopt) and back.
+    __table_args__ = (
+        Index(
+            "uq_phone_numbers_e164_live", "e164", unique=True, postgresql_where=text("status <> 'released'")
+        ),
+    )
+    e164: Mapped[str] = mapped_column(String(20))
     provider: Mapped[str] = mapped_column(String(16), default="retell")
     retell_number_id: Mapped[str | None] = mapped_column(String(64))
     inbound_agent_id: Mapped[str | None] = mapped_column(String(64))

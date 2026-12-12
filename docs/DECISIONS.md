@@ -108,3 +108,12 @@ call metadata), our LLM socket reads it twice and hangs up, and the owner confir
 Only a hash is stored; codes last 10 minutes, 5 tries, 3 calls per number per hour, 20 per company
 per day. The transfer ring list only includes verified numbers. Retell numbers can only dial US
 numbers (docs), so only +1 numbers can be verified for now. Add a text OTP once SMS is approved.
+
+## 2026-12-12: phone numbers can move between companies
+Panchu moved staging's one number to a new test company instead of deleting it (deleting a Retell
+number can't be undone; a new one costs ~$2/month). `python -m app.cli retell-unassign-number --number X`
+(run on staging with the "Staging operation" workflow) unbinds the number's agents in Retell and marks
+the company's row `released`; the number stays on the Retell account, and the next signup adopts it
+(`RETELL_ADOPT_UNASSIGNED_NUMBERS`). `phone_numbers.e164` is now unique only among live rows (migration
+0008), so a number can move and move back. Later, to give every new signup its own new number, raise
+`retell_max_numbers` in `infra/terraform/envs/staging` (each number ~$2/month): no code change.

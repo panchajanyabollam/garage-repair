@@ -1,0 +1,55 @@
+name: Staging operation
+
+# Runs one allow-listed maintenance command on staging as a one-off ECS task (the scheduled-jobs task
+# definition, with the app's settings and secrets). Run by hand only.
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: What to run
+        type: choice
+        options: [retell-unassign-number]
+      number:
+        description: Phone number (for retell-unassign-number)
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency: staging-ops
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    env:
+      CLUSTER: doordesk-staging
+      FAMILY: doordesk-staging-jobs
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
+      - name: Run
+        env:
+          CMD: ${{ inputs.command }}
+          NUMBER: ${{ inputs.number }}
+        run: |
+          case "$CMD" in
+            retell-unassign-number)
+              [[ "$NUMBER" =~ ^[0-9+()\ .-]{7,20}$ ]] || { echo "::error::give a phone number"; exit 1; }
+              args=$(jq -cn --arg n "$NUMBER" '["python","-m","app.cli","retell-unassign-number","--number",$n]') ;;
+            *) echo "::error::unknown command"; exit 1 ;;
+          esac
+          net=$(aws ecs describe-services --cluster "$CLUSTER" --services doordesk-staging-api \
+                --query 'services[0].networkConfiguration' --output json)
+          overrides=$(jq -cn --argjson c "$args" '{containerOverrides: [{name: "app", command: $c}]}')
+          arn=$(aws ecs run-task --cluster "$CLUSTER" --launch-type FARGATE --task-definition "$FAMILY" \
+                --network-configuration "$net" --overrides "$overrides" --query 'tasks[0].taskArn' --output text)
+          echo "task: $arn"
+          aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$arn"
+          code=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$arn" \
+                 --query 'tasks[0].containers[0].exitCode' --output text)
+          sleep 10
+          aws logs tail /ecs/doordesk-staging-jobs --since 10m | tail -30 || true
+          [ "$code" = "0" ] || { echo "::error::command failed (exit $code)"; exit 1; }

@@ -88,6 +88,19 @@ async def retell_provision(args: argparse.Namespace) -> None:
     print(f"numbers: {', '.join(res.numbers) or '(none)'} · {', '.join(res.actions) or 'no changes'}")
 
 
+async def retell_unassign_number(args: argparse.Namespace) -> None:
+    from app.channels.voice.retell.agent_provisioner import unassign_number
+    from app.channels.voice.retell.router import build_voice_deps
+    from app.core.services.contacts import normalize_phone
+
+    deps = build_voice_deps(get_settings())
+    e164 = normalize_phone(args.number)
+    tid = await unassign_number(deps, e164)
+    print(
+        f"{e164}: unassigned from company {tid or '(none)'}; kept on the Retell account for the next signup"
+    )
+
+
 async def retell_reconcile(args: argparse.Namespace) -> None:
     import time
 
@@ -247,6 +260,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--tenant", default="acme")
     p.add_argument("--area-code", type=int, action="append", help="preferred area codes, in order")
     p.add_argument("--no-number", action="store_true", help="agents only, don't buy a number")
+    p = sub.add_parser("retell-unassign-number", help="take a number from its company, keep it in Retell")
+    p.add_argument("--number", required=True)
     p = sub.add_parser("retell-reconcile", help="store Retell calls we have no record of")
     p.add_argument("--minutes", type=int, default=120)
     p = sub.add_parser("retell-check", help="validate our Retell API calls against the real API (no number)")
@@ -266,6 +281,8 @@ def main(argv: list[str] | None = None) -> None:
         asyncio.run(chat(args))
     elif args.command == "retell-provision":
         asyncio.run(retell_provision(args))
+    elif args.command == "retell-unassign-number":
+        asyncio.run(retell_unassign_number(args))
     elif args.command == "retell-reconcile":
         asyncio.run(retell_reconcile(args))
     elif args.command == "retell-check":
