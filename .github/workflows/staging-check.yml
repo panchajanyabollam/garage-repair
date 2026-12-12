@@ -60,7 +60,7 @@ jobs:
           for g in api worker; do
             echo "== /ecs/doordesk-staging-$g"
             aws logs filter-log-events --log-group-name "/ecs/doordesk-staging-$g" --start-time "$since" \
-              --filter-pattern '?voice ?booking ?summary ?email ?transfer ?provision ?postcall ?notif' \
+              --filter-pattern '?voice ?booking ?summary ?email ?transfer ?provision ?postcall ?notif ?agent.context' \
               --query 'events[-80:].message' --output text 2>/dev/null | tr '\t' '\n' \
               | grep -v '/healthz\|http.request\|GET /v1' | cut -c1-400 || true
           done
