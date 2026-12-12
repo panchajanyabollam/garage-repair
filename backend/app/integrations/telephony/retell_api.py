@@ -46,7 +46,7 @@ class HttpRetellAPI:
         api_key: str,
         *,
         base_url: str = BASE_URL,
-        timeout_s: float = 10.0,
+        timeout_s: float = 30.0,  # buying/listing numbers can take well over 10 s
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._http = httpx.AsyncClient(
