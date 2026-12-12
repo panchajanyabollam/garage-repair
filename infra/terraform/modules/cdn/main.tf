@@ -2,9 +2,11 @@
 # WebSockets for Retell's Custom LLM connection, and static asset caching for the web app.
 # Optional custom domain: pass aliases + an ACM certificate (us-east-1).
 locals {
-  caching_disabled   = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" # managed: CachingDisabled
-  caching_optimized  = "658327ea-f89d-4fab-a63d-7e88639e58f6" # managed: CachingOptimized
-  all_viewer_no_host = "b689b0a8-53d0-40ab-baf2-68738e2966ac" # managed: AllViewerExceptHostHeader
+  caching_disabled  = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" # managed: CachingDisabled
+  caching_optimized = "658327ea-f89d-4fab-a63d-7e88639e58f6" # managed: CachingOptimized
+  # managed: AllViewerAndCloudFrontHeaders-2022-06. Forwards the viewer's Host and CloudFront-Forwarded-Proto,
+  # so the app (Clerk's sign-in redirects) sees https://<distribution> and not the internal ALB address.
+  all_viewer_cf = "33f36d7e-f396-46d9-90e0-52428a34d9dc"
 }
 
 resource "aws_cloudfront_distribution" "this" {
@@ -39,7 +41,7 @@ resource "aws_cloudfront_distribution" "this" {
     allowed_methods          = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
     cached_methods           = ["GET", "HEAD"]
     cache_policy_id          = local.caching_disabled
-    origin_request_policy_id = local.all_viewer_no_host
+    origin_request_policy_id = local.all_viewer_cf
     compress                 = true
   }
 

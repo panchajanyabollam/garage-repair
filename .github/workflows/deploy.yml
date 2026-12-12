@@ -168,6 +168,10 @@ jobs:
             done
             echo "$path -> $code"; [ "$code" = 200 ] || exit 1
           done
+          # Redirects (Clerk's sign-in handshake) must point at the public URL, never the internal ALB.
+          if curl -s -o /dev/null -D - "$url/signup" | grep -i '^location:.*elb\.amazonaws\.com'; then
+            echo "::error::the app redirects to the internal load balancer address"; exit 1
+          fi
           echo "### $ENVIRONMENT is live: $url" >> "$GITHUB_STEP_SUMMARY"
       - name: Why did it fail? (stopped tasks and recent logs)
         if: failure()
