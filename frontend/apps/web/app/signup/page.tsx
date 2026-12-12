@@ -184,6 +184,7 @@ function Wizard({ state }: { state: State }) {
           <Button className="mt-3" onClick={() => router.push("/app")}>
             Open the dashboard
           </Button>
+          <TalkToAI />
         </Card>
       ) : (
         <>

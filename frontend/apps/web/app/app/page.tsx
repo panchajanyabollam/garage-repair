@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useSession } from "@/components/session";
+import { TalkToAI } from "@/components/talk-to-ai";
 import { Badge, Card, RowLink, Stat, Table } from "@/components/ui";
 import { api, money, must, phone, when } from "@/lib/api";
 
@@ -19,6 +20,14 @@ export default function HomePage() {
         <Stat label={t.openCallbacks} value={h?.open_callbacks ?? "…"} />
         <Stat label={t.recovered} value={h ? money(h.revenue_recovered_cents_month) : "…"} />
       </div>
+      <Card>
+        <h2 className="font-medium">Try your receptionist</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Call it from your browser, like a customer would. It books, takes messages and transfers exactly as on a
+          real call.
+        </p>
+        <TalkToAI onEnded={() => setTimeout(() => void home.refetch(), 8000)} />
+      </Card>
       <Card>
         <h2 className="mb-2 font-medium">{t.recentCalls}</h2>
         <Table head={[t.caller, t.outcome, t.triage, t.summary, ""]}>
