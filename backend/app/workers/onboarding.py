@@ -203,8 +203,10 @@ STEP_FUNCS: dict[str, StepFn] = {
 
 async def run_provisioning(d: ProvisionDeps, tid: uuid.UUID) -> dict[str, str]:
     """Run every unfinished step in order. Returns {step: status}. Raises StepFailed (so the queue
-    redelivers) while a failing step has attempts left."""
+    redelivers) while a failing step has attempts left. A failing optional step (sms, widget, welcome
+    email) is recorded and the run moves on: it never holds up the number, test call or going live."""
     statuses: dict[str, str] = {}
+    blocking = {k for k, _, b in svc.STEPS if b}
     for key in svc.STEP_KEYS:
         async with tenant_session(tid, d.voice.engine) as db:
             row = await svc.step(db, key)
@@ -213,8 +215,10 @@ async def run_provisioning(d: ProvisionDeps, tid: uuid.UUID) -> dict[str, str]:
             if row.status in svc.FINAL:
                 statuses[key] = row.status
                 continue
-            if row.status == "failed" and row.attempts >= MAX_ATTEMPTS:
+            if row.status == "failed" and (row.attempts >= MAX_ATTEMPTS or key not in blocking):
                 statuses[key] = "failed"
+                if key not in blocking:
+                    continue
                 return statuses
             svc.mark(row, "running", d.now())
         try:
@@ -227,6 +231,8 @@ async def run_provisioning(d: ProvisionDeps, tid: uuid.UUID) -> dict[str, str]:
                 attempts = row.attempts
             log.warning("onboarding.step_failed", step=key, attempts=attempts, error=type(exc).__name__)
             statuses[key] = "failed"
+            if key not in blocking:
+                continue
             if attempts < MAX_ATTEMPTS:
                 raise StepFailed(f"{key} failed (attempt {attempts})") from exc
             return statuses

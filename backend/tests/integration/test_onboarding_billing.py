@@ -275,6 +275,22 @@ async def test_failed_step_records_error_retries_and_resumes(env, monkeypatch):
     assert out["voice_agents"] == "done" and out["welcome_email"] == "done"
 
 
+async def test_failing_welcome_email_does_not_block(env):
+    tid, auth = await dev_signup(env)
+    await pay(env, tid, auth, "tier1")
+
+    class BrokenEmail(FakeEmail):
+        async def send(self, msg):  # type: ignore[no-untyped-def]
+            raise RuntimeError("ses: email address is not verified")
+
+    d = ProvisionDeps(voice=env["deps"].voice, email=BrokenEmail())
+    out = await run_provisioning(d, tid)  # no StepFailed: the email is optional
+    assert out["welcome_email"] == "failed" and out["phone_number"] == "done"
+    assert out["test_call"] == "waiting"
+    again = await run_provisioning(d, tid)
+    assert again["welcome_email"] == "failed" and again["test_call"] == "waiting"
+
+
 async def test_number_purchase_needs_explicit_switch(env):
     tid, auth = await dev_signup(env)
     await pay(env, tid, auth, "tier1")
