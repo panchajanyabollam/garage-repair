@@ -23,6 +23,9 @@ from app.core.services import contacts as contact_svc
 from app.core.services import geo, people, scheduling, work
 from app.core.services.errors import NotFound
 from app.core.services.scheduling import load_calendar, window_label
+from app.observability.logging import get_logger
+
+log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/agent", tags=["agent"], dependencies=[Depends(require_scope("agent"))])
 
@@ -144,6 +147,9 @@ async def context(db: Db, cfg: Cfg, now: Now) -> AgentContext:
     local = now.astimezone(ZoneInfo(cfg.timezone))
     company = cfg.company_name
     bp = cfg.policies.booking_policy
+    open_now = cal.is_open(now)
+    # Why a call was handled as in or after hours (no PII).
+    log.info("agent.context", timezone=cfg.timezone, local=local.strftime("%a %H:%M"), open_now=open_now)
     return AgentContext(
         company_name=company,
         agent_name=cfg.agent_name,
@@ -153,7 +159,7 @@ async def context(db: Db, cfg: Cfg, now: Now) -> AgentContext:
         timezone=cfg.timezone,
         now_local=local.strftime("%Y-%m-%d %H:%M"),
         weekday_local=local.strftime("%A"),
-        open_now=cal.is_open(now),
+        open_now=open_now,
         oncall_available=bool(
             await people.ring_list(db, list(cfg.policies.transfer_policy.ring_sequence), now)
         ),

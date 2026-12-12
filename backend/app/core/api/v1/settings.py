@@ -15,7 +15,7 @@ from app.core.config.effective import ConfigCache
 from app.core.models import BusinessHours, Holiday
 from app.core.schemas.common import HolidayIn, HolidayOut, HoursItem, HoursOut, SettingsPatch
 from app.core.schemas.tenants import EffectiveConfigOut
-from app.core.services import people
+from app.core.services import people, scheduling
 from app.core.services import tenants as tenant_svc
 from app.core.services.errors import NotFound
 
@@ -49,8 +49,12 @@ async def patch_settings(request: Request, body: SettingsPatch, tenant_id: Tenan
 
 
 @router.get("/business-hours", response_model=list[HoursOut])
-async def get_hours(db: Db) -> list[BusinessHours]:
-    return list((await db.scalars(select(BusinessHours).order_by(BusinessHours.weekday))).all())
+async def get_hours(db: Db) -> list[Any]:
+    """Stored hours, or the starting hours the calendar uses when none are stored."""
+    rows = list((await db.scalars(select(BusinessHours).order_by(BusinessHours.weekday))).all())
+    if rows:
+        return rows
+    return [HoursOut(weekday=w, open_time=o, close_time=c) for w, o, c in scheduling.DEFAULT_HOURS]
 
 
 @router.put("/business-hours", response_model=list[HoursOut])
