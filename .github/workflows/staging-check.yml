@@ -60,9 +60,9 @@ jobs:
           for g in api worker; do
             echo "== /ecs/doordesk-staging-$g"
             aws logs filter-log-events --log-group-name "/ecs/doordesk-staging-$g" --start-time "$since" \
-              --filter-pattern '?voice ?call ?booking ?summary ?email ?transfer ?onboarding ?provision' \
+              --filter-pattern '?voice ?booking ?summary ?email ?transfer ?provision ?postcall ?notif' \
               --query 'events[-80:].message' --output text 2>/dev/null | tr '\t' '\n' \
-              | grep -v '/healthz' | cut -c1-400 || true
+              | grep -v '/healthz\|http.request\|GET /v1' | cut -c1-400 || true
           done
 
       - name: Scheduled jobs
@@ -76,3 +76,16 @@ jobs:
             --query 'logStreams[].[logStreamName,lastEventTimestamp]' --output text 2>/dev/null || echo "no job logs yet"
           aws logs filter-log-events --log-group-name /ecs/doordesk-staging-jobs --start-time "$since" \
             --query 'events[-30:].message' --output text 2>/dev/null | tr '\t' '\n' | cut -c1-300 || true
+          echo "job tasks (stopped, most recent):"
+          for t in $(aws ecs list-tasks --cluster "$CLUSTER" --family doordesk-staging-jobs --desired-status STOPPED \
+              --query 'taskArns[:5]' --output text); do
+            aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$t" \
+              --query 'tasks[0].[startedBy,stoppedAt,stoppedReason,containers[0].exitCode,containers[0].reason]' --output text
+          done
+          echo "scheduler metrics, last 6 h (sum):"
+          for m in InvocationAttemptCount TargetErrorCount TargetErrorThrottledCount InvocationDroppedCount InvocationThrottleCount; do
+            v=$(aws cloudwatch get-metric-statistics --namespace AWS/Scheduler --metric-name "$m" \
+              --start-time "$(date -u -d '-6 hours' +%FT%TZ)" --end-time "$(date -u +%FT%TZ)" --period 21600 \
+              --statistics Sum --query 'Datapoints[0].Sum' --output text)
+            echo "  $m: $v"
+          done
