@@ -1,8 +1,11 @@
 name: Staging operation
 
 # Runs one allow-listed maintenance command on staging as a one-off ECS task (the scheduled-jobs task
-# definition, with the app's settings and secrets). Run by hand only.
+# definition, with the app's settings and secrets). Run by hand, or by a push whose commit message
+# contains "[staging-op retell-unassign-number <number>]" (a dispatch needs the file on main first).
 on:
+  push:
+    branches-ignore: [main]
   workflow_dispatch:
     inputs:
       command:
@@ -20,6 +23,7 @@ concurrency: staging-ops
 
 jobs:
   run:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[staging-op ')
     runs-on: ubuntu-latest
     env:
       CLUSTER: doordesk-staging
@@ -34,7 +38,12 @@ jobs:
         env:
           CMD: ${{ inputs.command }}
           NUMBER: ${{ inputs.number }}
+          MSG: ${{ github.event.head_commit.message }}
         run: |
+          if [ -z "$CMD" ]; then  # push: "[staging-op <command> <number>]"
+            op=$(printf '%s' "$MSG" | grep -o '\[staging-op [^]]*\]' | head -1 | tr -d '[]')
+            CMD=$(echo "$op" | awk '{print $2}'); NUMBER=$(echo "$op" | awk '{print $3}')
+          fi
           case "$CMD" in
             retell-unassign-number)
               [[ "$NUMBER" =~ ^[0-9+()\ .-]{7,20}$ ]] || { echo "::error::give a phone number"; exit 1; }
