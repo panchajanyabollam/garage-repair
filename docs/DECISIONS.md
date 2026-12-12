@@ -99,3 +99,12 @@ Panchu approved buying one Retell number for staging. Staging now has `RETELL_BU
 `RETELL_MAX_NUMBERS` (a cap on numbers in the whole Retell account, counted with `GET /v2/list-phone-numbers`),
 so the public signup page can't buy more than approved. Stand-in (fake) billing may complete checkout on
 staging too (`fake_checkout_allowed`), never in production.
+
+## 2026-12-12: staff phone numbers are verified by a call before they get live transfers
+Panchu asked for OTP verification of numbers a company adds. Texting needs A2P approval (not
+available yet), so the code is read out on a phone call: `POST /v1/voice/verify-phone` places a Retell
+outbound call (`/v2/create-phone-call`, override agent = the tenant's custom-LLM agent, the code in
+call metadata), our LLM socket reads it twice and hangs up, and the owner confirms it in Settings.
+Only a hash is stored; codes last 10 minutes, 5 tries, 3 calls per number per hour, 20 per company
+per day. The transfer ring list only includes verified numbers. Retell numbers can only dial US
+numbers (docs), so only +1 numbers can be verified for now. Add a text OTP once SMS is approved.

@@ -4,6 +4,7 @@
 - `WS   /v1/voice/retell/llm/{call_id}`  Custom LLM protocol
 - `POST /v1/voice/retell/events`  lifecycle webhooks (signed)
 - `POST /v1/voice/web-call`  "Talk to your AI": a browser call to the tenant's agent (dashboard, phase 6)
+- `POST /v1/voice/verify-phone`  call a staff number and read a one-time code (phone verification)
 """
 
 from __future__ import annotations
@@ -12,9 +13,9 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, Response
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.agent.core_client import CoreClient
@@ -23,13 +24,14 @@ from app.agent.runtime import AgentRuntime, MemorySessionStore, RedisSessionStor
 from app.channels.voice.retell import protocol as p
 from app.channels.voice.retell.events_webhook import handle_event
 from app.channels.voice.retell.inbound_webhook import handle_inbound
-from app.channels.voice.retell.llm_ws import RetellLLMSession, VoiceDeps
+from app.channels.voice.retell.llm_ws import VERIFY_PURPOSE, RetellLLMSession, VoiceDeps
 from app.channels.voice.retell.signature import verify
+from app.core.auth.principal import STAFF, Principal, require_roles
 from app.core.auth.tenant_context import require_tenant
 from app.core.db.session import tenant_session
-from app.core.services import telephony
+from app.core.services import telephony, verification
 from app.core.services import tenants as tenant_svc
-from app.integrations.telephony.retell_api import HttpRetellAPI, RetellAPI
+from app.integrations.telephony.retell_api import HttpRetellAPI, RetellAPI, RetellAPIError
 from app.observability.logging import get_logger
 from app.settings import Settings
 
@@ -155,3 +157,48 @@ async def web_call(request: Request) -> dict[str, Any]:
         "transport": out.get("transport", "gateway"),
         "ice_servers": out.get("ice_servers") or [],
     }
+
+
+class VerifyPhoneIn(BaseModel):
+    phone: str = Field(min_length=7, max_length=30)
+
+
+@router.post("/v1/voice/verify-phone", status_code=201, tags=["voice"])
+async def verify_phone(
+    request: Request,
+    body: VerifyPhoneIn,
+    who: Principal = Depends(require_roles(*STAFF, allow_service=False)),  # noqa: B008
+) -> dict[str, Any]:
+    """Call a staff number and read a 6-digit code; the dashboard confirms it (phone verification)."""
+    tenant_id = require_tenant(request)
+    deps = voice_deps(request.app)
+    async with tenant_session(tenant_id, deps.engine) as db:
+        agent = await telephony.voice_agent(db)
+        ours = [n.e164 for n in await telephony.numbers(db) if n.status == "active"]
+        if agent is None or not agent.retell_agent_id or not ours:
+            raise HTTPException(409, "your AI phone number isn't set up yet")
+        v, code = await verification.start(db, tenant_id, body.phone, who.user_id, deps.now())
+        vid, e164, expires_at = v.id, v.e164, v.expires_at
+    try:
+        out = await deps.retell.create_phone_call(
+            {
+                "from_number": ours[0],
+                "to_number": e164,
+                "override_agent_id": agent.retell_agent_id,
+                "metadata": {
+                    "tenant_id": str(tenant_id),
+                    "purpose": VERIFY_PURPOSE,
+                    "verification_id": str(vid),
+                    "code": code,
+                },
+            }
+        )
+    except RetellAPIError as exc:
+        async with tenant_session(tenant_id, deps.engine) as db:
+            verification.call_failed(await verification.get(db, vid))
+        log.warning("voice.verify_call_failed", status=exc.status)
+        raise HTTPException(502, "we couldn't place the verification call; check the number") from exc
+    async with tenant_session(tenant_id, deps.engine) as db:
+        verification.call_placed(await verification.get(db, vid), str(out.get("call_id", "")))
+    log.info("voice.verify_call_placed")
+    return {"id": str(vid), "phone": e164, "status": "calling", "expires_at": expires_at.isoformat()}

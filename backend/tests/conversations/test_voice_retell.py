@@ -25,7 +25,7 @@ from app.channels.voice.retell.llm_ws import RetellLLMSession, VoiceDeps
 from app.channels.voice.retell.reconcile import reconcile
 from app.channels.voice.retell.signature import sign
 from app.core.db.session import tenant_session
-from app.core.models import Call, Callback, OutboxEvent, RetellAgent, Tenant, Transfer
+from app.core.models import Call, Callback, OutboxEvent, PhoneVerification, RetellAgent, Tenant, Transfer
 from app.integrations.fakes.retell import FakeRetellAPI, FakeRetellCall
 
 from .harness import World, clock_for, make_world
@@ -528,3 +528,67 @@ class _Slow:
             self.first_chunk.set()
             yield ev
             await asyncio.sleep(0.05)
+
+
+async def test_phone_verification_call_reads_code_and_unlocks_transfers(settings, app_engine):
+    """Owner adds a cell: we call it, read a code, the owner types it in; only then it gets transfers."""
+    v = await voice_world(settings, app_engine, oncall=False)  # nobody verified yet
+    h = {"x-tenant-id": str(v.tid)}
+    try:
+        assert (
+            await v.http.post("/v1/voice/verify-phone", json={"phone": "+91 98765 43210"}, headers=h)
+        ).status_code == 422
+        r = await v.http.post("/v1/voice/verify-phone", json={"phone": "(312) 555-0142"}, headers=h)
+        assert r.status_code == 201, r.text
+        vid = r.json()["id"]
+        placed = v.api.outbound_calls[-1]
+        assert placed["to_number"] == "+13125550142" and placed["from_number"] == v.number
+        code = placed["metadata"]["code"]
+        assert len(code) == 6 and code.isdigit()
+        assert not (await v.rows(PhoneVerification))[0].code_hash.endswith(code)  # only a hash is stored
+
+        # Retell connects the call to our LLM socket: the code is read out twice, then it hangs up.
+        fake = FakeRetellCall(
+            call_id=placed["call_id"],
+            from_number=v.number,
+            to_number="+13125550142",
+            metadata=placed["metadata"],
+        )
+        sess = RetellLLMSession(v.deps, placed["call_id"], fake.on_server_frame)
+        await sess.open()
+        await sess.receive(fake.call_details())
+        await sess.drain()
+        spoken = ", ".join(code)
+        assert fake.greeting.count(spoken) == 2 and sess.ended, fake.frames
+        await sess.close()
+        # A forged code in the metadata is not read.
+        forged = FakeRetellCall(
+            call_id="call_x",
+            from_number=v.number,
+            to_number="+13125550142",
+            metadata={**placed["metadata"], "code": "000000" if code != "000000" else "111111"},
+        )
+        s2 = RetellLLMSession(v.deps, "call_x", forged.on_server_frame)
+        await s2.open()
+        await s2.receive(forged.call_details())
+        await s2.drain()
+        assert "verification code" not in forged.greeting and s2.ended
+        # Its lifecycle webhooks don't create a customer call.
+        assert (
+            await _event(v, "call_ended", placed["call_id"], extra={"metadata": placed["metadata"]})
+        ).status_code == 204
+        assert not await v.rows(Call, Call.provider_call_id == placed["call_id"])
+
+        wrong = "123456" if code != "123456" else "654321"
+        bad = await v.http.post(f"/v1/phone-verifications/{vid}/confirm", json={"code": wrong}, headers=h)
+        assert bad.status_code == 422 and "4 tries left" in bad.text
+        ok = await v.http.post(f"/v1/phone-verifications/{vid}/confirm", json={"code": code}, headers=h)
+        assert ok.status_code == 200 and ok.json()["status"] == "verified"
+        assert "+13125550142" in (await v.http.get("/v1/phone-verifications/verified", headers=h)).json()
+
+        for _ in range(2):  # 3 calls per number per hour
+            await v.http.post("/v1/voice/verify-phone", json={"phone": "3125550142"}, headers=h)
+        limited = await v.http.post("/v1/voice/verify-phone", json={"phone": "3125550142"}, headers=h)
+        assert limited.status_code == 429
+    finally:
+        await v.close()

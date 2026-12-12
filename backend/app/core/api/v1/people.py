@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app.core.api.deps import Db, Limit, TenantId, idempotent, list_page
+from app.core.api.deps import Db, Limit, Now, TenantId, idempotent, list_page
 from app.core.auth.principal import Owner, Staff
 from app.core.models import OncallSchedule, Technician, Tenant, User
 from app.core.schemas.common import (
@@ -25,7 +27,7 @@ from app.core.schemas.common import (
     UserOut,
     UserPatch,
 )
-from app.core.services import billing, people
+from app.core.services import billing, people, verification
 
 router = APIRouter(prefix="/v1", tags=["people"], dependencies=[Staff])
 
@@ -132,3 +134,30 @@ async def toggle(request: Request, body: OncallToggleIn, tenant_id: TenantId, db
         return OncallCurrentOut(ring_list=[TechnicianOut.model_validate(t) for t in techs])
 
     return await idempotent(request, db, tenant_id, body, run)
+
+
+# --- phone verification (start is POST /v1/voice/verify-phone: it places the call) ---------------
+
+
+class VerifyCodeIn(BaseModel):
+    code: str = Field(min_length=4, max_length=10)
+
+
+class VerificationOut(BaseModel):
+    id: UUID
+    phone: str
+    status: str
+    expires_at: datetime
+
+
+@router.get("/phone-verifications/verified", response_model=list[str])
+async def verified_phones(db: Db) -> list[str]:
+    """Numbers proven by a verification call (only these get live emergency transfers)."""
+    return sorted(await verification.verified_numbers(db))
+
+
+@router.post("/phone-verifications/{verification_id}/confirm", response_model=VerificationOut)
+async def confirm_phone(verification_id: UUID, body: VerifyCodeIn, db: Db, now: Now) -> VerificationOut:
+    # Not idempotent-keyed on purpose: each wrong code counts as a try.
+    v = await verification.confirm(db, verification_id, body.code, now)
+    return VerificationOut(id=v.id, phone=v.e164, status=v.status, expires_at=v.expires_at)

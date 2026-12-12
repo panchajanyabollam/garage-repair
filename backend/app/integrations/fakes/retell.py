@@ -27,6 +27,7 @@ class FakeRetellAPI:
     numbers: dict[str, dict[str, Any]] = field(default_factory=dict)
     calls: dict[str, dict[str, Any]] = field(default_factory=dict)
     web_calls: list[dict[str, Any]] = field(default_factory=list)
+    outbound_calls: list[dict[str, Any]] = field(default_factory=list)
     sms: list[dict[str, Any]] = field(default_factory=list)
     unavailable_area_codes: set[int] = field(default_factory=set)
     log: list[tuple[str, Any]] = field(default_factory=list)
@@ -130,6 +131,21 @@ class FakeRetellAPI:
             "transport": "gateway",
             "ice_servers": [],
             "expires_at": int(time.time() * 1000) + 30_000,
+        }
+
+    async def create_phone_call(self, body: dict[str, Any]) -> dict[str, Any]:
+        self.log.append(("create_phone_call", body))
+        if not body.get("from_number") or not body.get("to_number"):
+            raise RetellAPIError(422, "from_number and to_number are required")
+        if not str(body["to_number"]).startswith("+1"):
+            raise RetellAPIError(400, "only US numbers are supported as destination")
+        call_id = self._id("call")
+        self.outbound_calls.append({**body, "call_id": call_id})
+        return {
+            "call_id": call_id,
+            "call_type": "phone_call",
+            "direction": "outbound",
+            "call_status": "registered",
         }
 
     async def create_sms_chat(self, body: dict[str, Any]) -> dict[str, Any]:

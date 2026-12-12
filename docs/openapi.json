@@ -857,6 +857,85 @@
         }
       }
     },
+    "/v1/phone-verifications/verified": {
+      "get": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Verified Phones",
+        "description": "Numbers proven by a verification call (only these get live emergency transfers).",
+        "operationId": "verified_phones_v1_phone_verifications_verified_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "title": "Response Verified Phones V1 Phone Verifications Verified Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/phone-verifications/{verification_id}/confirm": {
+      "post": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Confirm Phone",
+        "operationId": "confirm_phone_v1_phone_verifications__verification_id__confirm_post",
+        "parameters": [
+          {
+            "name": "verification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Verification Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyCodeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/contacts": {
       "get": {
         "tags": [
@@ -2687,6 +2766,51 @@
                   "additionalProperties": true,
                   "type": "object",
                   "title": "Response Web Call V1 Voice Web Call Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/voice/verify-phone": {
+      "post": {
+        "tags": [
+          "voice",
+          "voice"
+        ],
+        "summary": "Verify Phone",
+        "description": "Call a staff number and read a 6-digit code; the dashboard confirms it (phone verification).",
+        "operationId": "verify_phone_v1_voice_verify_phone_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyPhoneIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Verify Phone V1 Voice Verify Phone Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -8368,6 +8492,66 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VerificationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "phone",
+          "status",
+          "expires_at"
+        ],
+        "title": "VerificationOut"
+      },
+      "VerifyCodeIn": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 10,
+            "minLength": 4,
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "VerifyCodeIn"
+      },
+      "VerifyPhoneIn": {
+        "properties": {
+          "phone": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 7,
+            "title": "Phone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phone"
+        ],
+        "title": "VerifyPhoneIn"
       },
       "VerticalPack": {
         "properties": {

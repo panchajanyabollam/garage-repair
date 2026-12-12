@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSession } from "@/components/session";
+import { VerifyPhone } from "@/components/verify-phone";
 import { Button, Card, Table } from "@/components/ui";
 import { api, must, phone } from "@/lib/api";
 import { TimezoneOptions } from "@/lib/timezones";
@@ -165,7 +166,7 @@ export default function SettingsPage() {
         <ol className="list-decimal pl-5 text-sm" data-testid="oncall-list">
           {(oncall.data?.ring_list ?? []).map((x) => (
             <li key={x.id}>
-              {x.name} · {phone(x.phone)}
+              {x.name} · {phone(x.phone)} <VerifyPhone phone={x.phone} canEdit={me.role !== "technician"} />
             </li>
           ))}
         </ol>
@@ -174,7 +175,9 @@ export default function SettingsPage() {
         <h2 className="mb-2 font-medium">{t.team}</h2>
         <p className="mb-2 text-sm text-slate-600">
           Emergency calls are put through live to the technician on call. If nobody is on call, they ring the
-          owner&apos;s cell phone below. With no phone at all, the caller gets an urgent callback instead.
+          owner&apos;s cell phone below. Only verified numbers are rung: add a US cell, click &quot;Verify by
+          phone call&quot;, answer, and type the code you hear. With no verified number, the caller gets an urgent
+          callback instead.
         </p>
         <Table head={[t.name, "Email", "Cell phone", "Role"]}>
           {(users.data?.items ?? []).map((u) => (
@@ -183,6 +186,9 @@ export default function SettingsPage() {
               <td className="px-3 py-2">{u.email}</td>
               <td className="px-3 py-2">
                 <PhoneCell key={u.phone ?? ""} userId={u.id} value={u.phone} editable={me.role === "owner"} />
+                <div className="mt-1">
+                  <VerifyPhone phone={u.phone} canEdit={me.role !== "technician"} />
+                </div>
               </td>
               <td className="px-3 py-2">{u.role}</td>
             </tr>

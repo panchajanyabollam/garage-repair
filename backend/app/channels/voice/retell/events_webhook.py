@@ -45,6 +45,10 @@ async def handle_event(deps: VoiceDeps, ev: p.CallEvent) -> str:
         return "duplicate"
     if ev.event == "transcript_updated":
         return "ignored"
+    if (ev.call.metadata or {}).get("purpose") == "verify_phone":
+        # Phone-verification calls are not customer calls: no call record, summary or billing minutes.
+        await webhooks.record(PROVIDER, key, "ignored", deps.engine)
+        return "ignored"
     tid = await resolve_tenant(deps, ev.call)
     if tid is None:
         log.warning("voice.event_unknown_tenant", retell_event=ev.event)

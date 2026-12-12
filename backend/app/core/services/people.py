@@ -10,6 +10,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.models import BusinessHours, Holiday, OncallOverride, OncallSchedule, Technician, User
+from app.core.services import verification
 from app.core.services.contacts import normalize_phone
 from app.core.services.errors import Invalid, NotFound
 
@@ -125,13 +126,16 @@ async def ring_list(
     db: AsyncSession, sequence: list[str], at: datetime | None = None
 ) -> list[dict[str, Any]]:
     """Who a live transfer rings, in transfer_policy.ring_sequence order: "oncall" is the current on-call
-    technicians, "owner"/"office" the users with that role who have a phone. Each number rings once."""
+    technicians, "owner"/"office" the users with that role who have a phone. Each verified number rings
+    once."""
     users = (await db.scalars(select(User).order_by(User.name))).all()
+    verified = await verification.verified_numbers(db)
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
 
     def add(entry: dict[str, Any]) -> None:
-        if entry["phone"] and entry["phone"] not in seen:
+        # Only numbers proven by a verification call: a typo must never send an emergency to a stranger.
+        if entry["phone"] and entry["phone"] in verified and entry["phone"] not in seen:
             seen.add(entry["phone"])
             out.append(entry)
 

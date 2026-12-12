@@ -140,3 +140,18 @@ class ProvisioningStep(IdMixin, TenantMixin, Base):
     result: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PhoneVerification(IdMixin, TenantMixin, Base):
+    """A one-time code read out by phone to prove a staff number is real and theirs. Only numbers with a
+    `verified` row get live emergency transfers. status: calling|verified|failed|expired."""
+
+    __tablename__ = "phone_verifications"
+    e164: Mapped[str] = mapped_column(String(20), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16), default="calling")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    retell_call_id: Mapped[str | None] = mapped_column(String(64))
+    requested_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

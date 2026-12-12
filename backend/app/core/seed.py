@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.db.session import admin_session, tenant_session
-from app.core.models import BusinessHours, OncallSchedule, Plan, Technician, Tenant, User
+from app.core.models import BusinessHours, OncallSchedule, PhoneVerification, Plan, Technician, Tenant, User
 from app.core.services.packs import publish_all_pack_files
 from app.core.services.tenants import create_tenant, get_effective_config
 
@@ -223,6 +223,20 @@ async def seed_tenant(
                             priority=1,
                         )
                     )
+            # Demo staff phones count as verified (real companies verify by phone call).
+            phones = {u.get("phone") for u in spec["users"]} | {t.get("phone") for t in spec["techs"]}
+            for e164 in sorted(x for x in phones if x):
+                db.add(
+                    PhoneVerification(
+                        tenant_id=tenant_id,
+                        e164=e164,
+                        code_hash="seed",
+                        status="verified",
+                        attempts=0,
+                        expires_at=now,
+                        verified_at=now,
+                    )
+                )
         else:
             await _backfill_people(db, tenant_id, spec)
         config = await get_effective_config(db, tenant_id)

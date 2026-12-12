@@ -14,7 +14,7 @@ from app.core.auth.service_tokens import issue_service_token
 from app.core.config.effective import MemoryConfigCache
 from app.core.db.session import tenant_session
 from app.core.events.relay import relay_once
-from app.core.models import Job, OutboxEvent
+from app.core.models import Job, OutboxEvent, PhoneVerification
 from app.core.services.holds import MemoryHoldStore
 from app.core.services.tenants import create_tenant
 from app.main_api import create_app
@@ -258,7 +258,24 @@ async def test_openapi_is_served_under_v1(client):
         assert path in spec["paths"]
 
 
-async def test_emergency_ring_list_falls_back_to_owner(client, settings, tenant_id):
+async def _verified(tenant_id, engine, *phones: str) -> None:
+    now = datetime.now(UTC)
+    async with tenant_session(tenant_id, engine) as db:
+        for e164 in phones:
+            db.add(
+                PhoneVerification(
+                    tenant_id=tenant_id,
+                    e164=e164,
+                    code_hash="t",
+                    status="verified",
+                    attempts=0,
+                    expires_at=now,
+                    verified_at=now,
+                )
+            )
+
+
+async def test_emergency_ring_list_falls_back_to_owner(client, settings, tenant_id, app_engine):
     """A new company has nobody on call: emergencies ring the owner's cell (transfer_policy.ring_sequence)."""
     auth = {"authorization": f"Bearer {issue_service_token(settings, tenant_id, 'agent:test', {'agent'})}"}
     owner = (await client.post("/v1/users", json={"name": "Olga Owner", "role": "owner"})).json()
@@ -268,8 +285,12 @@ async def test_emergency_ring_list_falls_back_to_owner(client, settings, tenant_
     r = await client.patch(f"/v1/users/{owner['id']}", json={"phone": "+91 98765 43210"})
     assert r.status_code == 200 and r.json()["phone"] == "+919876543210"
     assert (await client.patch(f"/v1/users/{owner['id']}", json={"phone": "12"})).status_code == 422
+    await client.patch(f"/v1/users/{owner['id']}", json={"phone": "(312) 555-0177"})
+    # An unverified number is never rung: a typo must not send emergencies to a stranger.
+    assert (await client.get("/v1/agent/oncall", headers=auth)).json()["ring_list"] == []
+    await _verified(tenant_id, app_engine, "+13125550177", "+15550100001")
     ring = (await client.get("/v1/agent/oncall", headers=auth)).json()["ring_list"]
-    assert [(x["name"], x["phone"], x["role"]) for x in ring] == [("Olga Owner", "+919876543210", "owner")]
+    assert [(x["name"], x["phone"], x["role"]) for x in ring] == [("Olga Owner", "+13125550177", "owner")]
     assert (await client.get("/v1/agent/context", headers=auth)).json()["oncall_available"]
 
     t = (await client.post("/v1/technicians", json={"name": "Dave", "phone": "+15550100001"})).json()

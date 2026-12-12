@@ -143,13 +143,13 @@ function CompanyForm({
           <input className={input} type="email" value={form.owner_email ?? ""} onChange={set("owner_email")} />
         </label>
         <label className="text-sm">
-          Your cell phone (emergency callers are put through to you)
+          Your cell phone (emergency callers are put through to you once you verify it)
           <input
             className={input}
             type="tel"
             value={form.owner_phone ?? ""}
             onChange={set("owner_phone")}
-            placeholder="(312) 555-0199, or +91 98765 43210"
+            placeholder="(312) 555-0199"
           />
         </label>
         <label className="text-sm">

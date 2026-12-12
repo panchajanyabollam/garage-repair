@@ -37,12 +37,24 @@ from app.agent.prompts.lines import line
 from app.agent.runtime import AgentEnd, AgentRuntime, AgentText, AgentTransfer
 from app.channels.voice.retell import protocol as p
 from app.core.db.session import tenant_session
-from app.core.services import telephony
+from app.core.services import telephony, verification
 from app.integrations.telephony.retell_api import RetellAPI
 from app.observability.logging import bind_context, get_logger
 from app.settings import Settings
 
 log = get_logger(__name__)
+
+VERIFY_PURPOSE = "verify_phone"  # outbound call that only reads a phone-verification code
+
+
+def verification_script(code: str) -> str:
+    spoken = ", ".join(code)
+    return (
+        "Hello. This is DoorDesk, checking this phone number for emergency call transfers. "
+        f"Your verification code is: {spoken}. Again, your code is: {spoken}. "
+        "Type it into your dashboard to finish. Goodbye."
+    )
+
 
 Send = Callable[[str], Awaitable[None]]
 
@@ -167,6 +179,9 @@ class RetellLLMSession:
     async def _start(self, call: dict[str, Any]) -> None:
         meta = call.get("metadata") or {}
         self.web_call = bool(meta.get("web_call")) or call.get("call_type") == "web_call"
+        if meta.get("purpose") == VERIFY_PURPOSE:
+            await self._read_verification_code(meta)
+            return
         tid: uuid.UUID | None = None
         if meta.get("tenant_id"):
             with contextlib.suppress(ValueError):
@@ -198,6 +213,26 @@ class RetellLLMSession:
         self.lang = session.lang
         if self.latest_id < 0:  # the caller hasn't spoken yet: greet as response 0
             await self.send(p.ResponseOut(response_id=0, content=greeting, content_complete=True))
+
+    async def _read_verification_code(self, meta: dict[str, Any]) -> None:
+        """A phone-verification call: read the code twice and hang up. Nothing else happens on it."""
+        code = str(meta.get("code") or "")
+        try:
+            tid = uuid.UUID(str(meta.get("tenant_id")))
+            vid = uuid.UUID(str(meta.get("verification_id")))
+        except ValueError as exc:
+            raise CallRejected("bad verification call") from exc
+        async with tenant_session(tid, self.deps.engine) as db:
+            ok = await verification.speakable_code(db, vid, code, self.deps.now())
+        if not ok:
+            raise CallRejected("verification not pending")
+        self.ended = True  # tenant_id stays unset: no call record or metrics for a verification call
+        log.info("voice.verify_code_read")
+        await self.send(
+            p.ResponseOut(
+                response_id=0, content=verification_script(code), content_complete=True, end_call=True
+            )
+        )
 
     # --- turns -----------------------------------------------------------------------------------
 
