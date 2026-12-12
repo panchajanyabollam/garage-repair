@@ -244,6 +244,12 @@ module "migrate" {
   security_group_ids = local.common.security_group_ids
   execution_role_arn = local.common.execution_role_arn
   task_role_arn      = local.common.task_role_arn
+  # The deploy runs this task after a targeted apply of this module, so its role policies must come with it.
+  depends_on = [
+    aws_iam_role_policy_attachment.execution,
+    aws_iam_role_policy.execution_secrets,
+    aws_iam_role_policy.task,
+  ]
 }
 
 # Scheduled jobs share one task definition; each schedule overrides the command.
