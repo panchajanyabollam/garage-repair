@@ -133,14 +133,23 @@ jobs:
         run: |
           cluster=$(terraform output -json migrate | jq -r .cluster)
           services=$(terraform output -json services | jq -r '.[]')
-          aws ecs wait services-stable --cluster "$cluster" --services $services || true
-          bad=0
+          # ECS's own waiter gives up after 10 minutes; a rollout with draining and the circuit breaker can
+          # take longer. Poll the deployments' rollout state for up to 25 minutes instead.
+          bad=1
+          for i in $(seq 1 75); do
+            pending=0; failed=0
+            for s in $services; do
+              state=$(aws ecs describe-services --cluster "$cluster" --services "$s" \
+                --query 'services[0].deployments[?status==`PRIMARY`].rolloutState' --output text)
+              case "$state" in COMPLETED) ;; FAILED) failed=1 ;; *) pending=1 ;; esac
+            done
+            [ $failed = 1 ] && { echo "::error::a rollout failed (rolled back)"; break; }
+            [ $pending = 0 ] && { bad=0; break; }
+            sleep 20
+          done
           for s in $services; do
-            state=$(aws ecs describe-services --cluster "$cluster" --services "$s" \
-              --query 'services[0].deployments[?status==`PRIMARY`].[rolloutState,taskDefinition]' --output text)
-            echo "$s: $state"
-            case "$state" in COMPLETED*) ;; *) bad=1 ;; esac
-            echo "$state" | grep -q "$TAG" || true
+            echo "$s: $(aws ecs describe-services --cluster "$cluster" --services "$s" \
+              --query 'services[0].deployments[?status==`PRIMARY`].[rolloutState,taskDefinition]' --output text)"
           done
           # a rolled-back service is COMPLETED on the old task definition: check the image tag too
           for s in $services; do
