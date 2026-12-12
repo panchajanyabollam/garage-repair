@@ -11,7 +11,8 @@ COPY packs ./packs
 COPY config ./config
 COPY migrations ./migrations
 COPY alembic.ini ./
-RUN uv sync --frozen --no-dev && useradd --uid 10001 --no-create-home app
+RUN uv sync --frozen --no-dev && useradd --uid 10001 --no-create-home app \
+ && python -c "from zoneinfo import ZoneInfo; ZoneInfo('America/Chicago'); ZoneInfo('Asia/Kolkata')"
 USER app
 ARG GIT_SHA=dev
 ENV GIT_SHA=$GIT_SHA

@@ -51,7 +51,7 @@ jobs:
             echo "== /ecs/doordesk-staging-$g"
             aws logs filter-log-events --log-group-name "/ecs/doordesk-staging-$g" --start-time "$since" \
               --filter-pattern '?"\"level\": \"error\"" ?"\"level\": \"warning\"" ?Traceback ?ERROR' \
-              --query 'events[-40:].message' --output text 2>/dev/null | tr '\t' '\n' | cut -c1-400 || true
+              --query 'events[-40:].message' --output text 2>/dev/null | tr '\t' '\n' | cut -c1-6000 || true
           done
 
       - name: Call and booking activity
