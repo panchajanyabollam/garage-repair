@@ -6972,6 +6972,18 @@
               }
             ],
             "title": "Business Shape"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
           }
         },
         "additionalProperties": false,

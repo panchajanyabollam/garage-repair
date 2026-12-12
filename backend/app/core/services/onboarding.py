@@ -22,7 +22,7 @@ from app.core.db.session import tenant_session
 from app.core.events.outbox import emit
 from app.core.events.types import EventType
 from app.core.models import Call, PhoneNumber, ProvisioningStep, Tenant, User
-from app.core.services import people
+from app.core.services import people, scheduling
 from app.core.services import tenants as tenant_svc
 from app.core.services.contacts import normalize_phone
 from app.core.services.errors import Conflict, Invalid, NotFound
@@ -84,6 +84,7 @@ async def signup(
         raise Invalid("business shape must be solo or team")
     if clerk_org_id and await org_is_linked(clerk_org_id, engine):
         raise Conflict("this organization already has a company")
+    tenant_svc.valid_timezone(timezone)
     tenant_id = uuid7()
     code = area_code(business_phone)
     async with tenant_session(tenant_id, engine) as db:
@@ -114,6 +115,7 @@ async def signup(
                 "clerk_user_id": clerk_user_id,
             },
         )
+        await people.set_business_hours(db, tenant_id, scheduling.DEFAULT_HOURS)
         for pos, (key, _, _) in enumerate(STEPS):
             db.add(
                 ProvisioningStep(

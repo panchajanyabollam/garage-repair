@@ -39,6 +39,7 @@ async def patch_settings(request: Request, body: SettingsPatch, tenant_id: Tenan
             settings_patch=body.settings,
             policies_patch=body.policies,
             business_shape=body.business_shape,
+            timezone=body.timezone,
             actor="api",
             cache=cache,
         )

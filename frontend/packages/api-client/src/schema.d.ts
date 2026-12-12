@@ -2387,6 +2387,8 @@ export interface components {
             };
             /** Business Shape */
             business_shape?: ("solo" | "team") | null;
+            /** Timezone */
+            timezone?: string | null;
         };
         /** SignupIn */
         SignupIn: {

@@ -504,3 +504,15 @@ async def test_dev_checkout_shortcut_and_wizard_steps(env):
     assert bad.status_code == 422
     r = await env["http"].get("/v1/onboarding/forwarding/att", headers=auth)
     assert r.status_code == 422  # number not ready yet
+
+
+async def test_signup_sets_starting_hours_and_owner_cell(env):
+    _tid, auth = await dev_signup(env, owner_phone="+91 98765 43210")
+    hours = (await env["http"].get("/v1/business-hours", headers=auth)).json()
+    assert [h["weekday"] for h in hours] == [0, 1, 2, 3, 4, 5]
+    users = (await env["http"].get("/v1/users", headers=auth)).json()["items"]
+    assert [u["phone"] for u in users if u["role"] == "owner"] == ["+919876543210"]
+    bad = await env["http"].post(
+        "/v1/dev/signup", json={"company_name": "TZ Doors", "owner_name": "O", "timezone": "Nowhere/Land"}
+    )
+    assert bad.status_code == 422

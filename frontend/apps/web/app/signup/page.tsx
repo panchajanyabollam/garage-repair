@@ -9,6 +9,7 @@ import { Suspense, useState } from "react";
 import { TalkToAI } from "@/components/talk-to-ai";
 import { Badge, Button, Card } from "@/components/ui";
 import { api, ApiError, must, phone, type Schemas } from "@/lib/api";
+import { defaultTimezone, TimezoneOptions } from "@/lib/timezones";
 import { getStoredToken, setStoredToken } from "@/lib/auth";
 import { clerkEnabled } from "@/lib/clerk";
 
@@ -92,7 +93,7 @@ function CompanyForm({
     business_phone: "",
     owner_phone: "",
     business_shape: "team",
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Chicago",
+    timezone: defaultTimezone(),
     languages: ["en"],
   });
   const [error, setError] = useState<string | null>(null);
@@ -159,8 +160,10 @@ function CompanyForm({
           </select>
         </label>
         <label className="text-sm">
-          Time zone
-          <input className={input} value={form.timezone} onChange={set("timezone")} />
+          Business time zone (where your customers are)
+          <select className={input} value={form.timezone} onChange={set("timezone")}>
+            <TimezoneOptions />
+          </select>
         </label>
         <div className="sm:col-span-2">
           <Button type="submit" disabled={submit.isPending}>

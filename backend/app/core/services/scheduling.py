@@ -105,8 +105,17 @@ class Calendar:
         return span[0] <= local.time() < span[1]
 
 
+# Starting hours for a new company (Mon-Fri 8-6, Sat 8-12) until the owner sets their own. A company with
+# no hours at all would be "closed" forever and could never be booked.
+DEFAULT_HOURS: list[tuple[int, time, time]] = [(d, time(8), time(18)) for d in range(5)] + [
+    (5, time(8), time(12))
+]
+
+
 async def load_calendar(db: AsyncSession, cfg: EffectiveConfig) -> Calendar:
     hours = {h.weekday: (h.open_time, h.close_time) for h in (await db.scalars(select(BusinessHours))).all()}
+    if not hours:
+        hours = {w: (o, c) for w, o, c in DEFAULT_HOURS}
     holidays = frozenset((await db.scalars(select(Holiday.date))).all())
     s = cfg.settings.scheduling
     return Calendar(

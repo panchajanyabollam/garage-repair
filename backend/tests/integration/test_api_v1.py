@@ -279,3 +279,16 @@ async def test_emergency_ring_list_falls_back_to_owner(client, settings, tenant_
 
     r = await client.patch(f"/v1/users/{owner['id']}", json={"phone": ""})
     assert r.json()["phone"] is None
+
+
+async def test_company_without_hours_still_books_and_timezone_is_validated(client, settings, tenant_id):
+    """Hours never set: default hours apply, so the AI can still offer windows. Bad zones are refused."""
+    auth = {"authorization": f"Bearer {issue_service_token(settings, tenant_id, 'agent:test', {'agent'})}"}
+    assert (await client.put("/v1/business-hours", json=[])).status_code == 200
+    avail = await client.post("/v1/agent/check_availability", json={"urgency": "routine"}, headers=auth)
+    assert avail.status_code == 200 and avail.json()["windows"], avail.text
+    bad = await client.patch("/v1/settings", json={"timezone": "Mars/Olympus"})
+    assert bad.status_code == 422
+    ok = await client.patch("/v1/settings", json={"timezone": "America/Denver"})
+    assert ok.status_code == 200
+    assert (await client.get("/v1/tenants/me")).json()["timezone"] == "America/Denver"

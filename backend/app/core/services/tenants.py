@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,7 +19,18 @@ from app.core.config.effective import (
 from app.core.events.outbox import emit
 from app.core.events.types import EventType
 from app.core.models import Tenant, TenantSettings, TenantSettingsHistory
+from app.core.services.errors import Invalid
 from app.core.services.packs import get_pack_definition
+
+
+def valid_timezone(name: str) -> str:
+    """An IANA zone the server can load (tzdata), e.g. America/Chicago."""
+    try:
+        ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise Invalid(f"unknown time zone: {name!r}") from exc
+    return name
+
 
 CONFIG_CACHE_TTL_S = 3600
 
@@ -123,6 +135,7 @@ async def update_tenant_settings(
     settings_patch: dict[str, Any] | None = None,
     policies_patch: dict[str, Any] | None = None,
     business_shape: str | None = None,
+    timezone: str | None = None,
     actor: str,
     cache: ConfigCache | None = None,
 ) -> EffectiveConfig:
@@ -133,6 +146,8 @@ async def update_tenant_settings(
     tenant = await get_tenant(session, tenant_id)
     if business_shape is not None:
         tenant.business_shape = business_shape
+    if timezone is not None:
+        tenant.timezone = valid_timezone(timezone)
     ts = await session.scalar(
         select(TenantSettings).where(TenantSettings.tenant_id == tenant_id).with_for_update()
     )

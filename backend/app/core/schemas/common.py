@@ -27,6 +27,7 @@ class SettingsPatch(In):
     settings: dict[str, Any] = {}
     policies: dict[str, Any] = {}
     business_shape: Literal["solo", "team"] | None = None
+    timezone: str | None = Field(default=None, max_length=64)  # IANA name, e.g. America/Chicago
 
 
 class HoursItem(In):
