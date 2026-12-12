@@ -169,6 +169,13 @@ function Wizard({ state }: { state: State }) {
   const done = new Set(state.completed);
   return (
     <div className="mt-6 space-y-4">
+      <p className="text-sm text-slate-600">
+        Your dashboard (calls, jobs, settings) is open any time, even before setup is finished:{" "}
+        <a className="font-medium text-slate-900 underline" href="/app">
+          open the dashboard
+        </a>
+        . Come back here at /signup to finish setup.
+      </p>
       <Checklist state={state} />
       {state.live ? (
         <Card>
