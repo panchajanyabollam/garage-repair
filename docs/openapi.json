@@ -159,6 +159,7 @@
           "settings"
         ],
         "summary": "Get Hours",
+        "description": "Stored hours, or the starting hours the calendar uses when none are stored.",
         "operationId": "get_hours_v1_business_hours_get",
         "responses": {
           "200": {

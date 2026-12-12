@@ -103,7 +103,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Hours */
+        /**
+         * Get Hours
+         * @description Stored hours, or the starting hours the calendar uses when none are stored.
+         */
         get: operations["get_hours_v1_business_hours_get"];
         /** Put Hours */
         put: operations["put_hours_v1_business_hours_put"];
