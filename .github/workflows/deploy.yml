@@ -92,7 +92,7 @@ jobs:
           done
 
       - name: Infrastructure for the migration (network, database, redis, secrets, edge)
-        run: terraform apply -input=false -auto-approve -target=module.stack.module.migrate
+        run: terraform apply -input=false -auto-approve -target=module.stack.module.migrate -target=module.stack.module.secrets
       - name: Third-party keys -> Secrets Manager
         env:
           RETELL_API_KEY: ${{ secrets.RETELL_API_KEY }}
