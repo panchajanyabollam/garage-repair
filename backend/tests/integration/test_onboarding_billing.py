@@ -320,6 +320,58 @@ async def test_number_cap_stops_purchases(env):
     assert out["phone_number"] == "done" and len(retell.numbers) == 1
 
 
+async def test_purchase_that_times_out_but_went_through_counts_as_done(env, monkeypatch):
+    tid, auth = await dev_signup(env)
+    await pay(env, tid, auth, "tier1")
+    live = env["settings"].model_copy(
+        update={"USE_FAKES": False, "RETELL_BUY_NUMBERS": True, "RETELL_MAX_NUMBERS": 1}
+    )
+    retell = FakeRetellAPI()
+    real = retell.create_phone_number
+
+    async def slow(body):  # type: ignore[no-untyped-def]
+        await real(body)  # Retell buys and binds the number...
+        raise httpx.ReadTimeout("")  # ...but the reply never arrives
+
+    monkeypatch.setattr(retell, "create_phone_number", slow)
+    voice = dataclasses.replace(env["deps"].voice, settings=live, retell=retell)
+    out = await run_provisioning(ProvisionDeps(voice=voice, email=FakeEmail()), tid)
+    assert out["phone_number"] == "done" and len(retell.numbers) == 1
+    # a later run (e.g. Retry) keeps it and buys nothing
+    out = await run_provisioning(ProvisionDeps(voice=voice, email=FakeEmail()), tid)
+    assert out["phone_number"] == "done" and len(retell.numbers) == 1
+
+
+async def test_retry_claims_own_number_left_unrecorded(env):
+    tid, auth = await dev_signup(env)
+    await pay(env, tid, auth, "tier1")
+    live = env["settings"].model_copy(
+        update={"USE_FAKES": False, "RETELL_BUY_NUMBERS": True, "RETELL_MAX_NUMBERS": 1}
+    )
+    retell = FakeRetellAPI()
+    voice = dataclasses.replace(env["deps"].voice, settings=live, retell=retell)
+    d = ProvisionDeps(voice=voice, email=FakeEmail())
+    # agents exist (earlier run); the number was bought for them but never recorded here
+    await run_provisioning(
+        dataclasses.replace(
+            d,
+            voice=dataclasses.replace(voice, settings=live.model_copy(update={"RETELL_BUY_NUMBERS": False})),
+        ),
+        tid,
+    )
+    async with tenant_session(tid, env["engine"]) as db:
+        from app.core.services import telephony
+
+        fb = await telephony.fallback_agent(db)
+    retell.numbers["+14155550199"] = {
+        "phone_number": "+14155550199",
+        "inbound_agents": [{"agent_id": fb.retell_agent_id, "weight": 1}],  # type: ignore[union-attr]
+    }
+    await env["http"].post("/v1/onboarding/provisioning/retry", headers=auth)
+    out = await run_provisioning(d, tid)
+    assert out["phone_number"] == "done" and list(retell.numbers) == ["+14155550199"]
+
+
 async def test_adopts_unassigned_account_number_before_buying(env):
     tid, auth = await dev_signup(env)
     await pay(env, tid, auth, "tier1")

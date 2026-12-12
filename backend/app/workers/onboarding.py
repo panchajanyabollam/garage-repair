@@ -28,7 +28,7 @@ from app.core.db.session import tenant_session
 from app.core.events.outbox import emit
 from app.core.events.types import EventType
 from app.core.models import Tenant
-from app.core.services import billing
+from app.core.services import billing, telephony
 from app.core.services import onboarding as svc
 from app.core.services.telephony import resolve_number
 from app.integrations.messaging.base import Email, EmailSender
@@ -93,15 +93,41 @@ def can_buy_numbers(settings: Any) -> bool:
     return bool(settings.USE_FAKES or settings.RETELL_BUY_NUMBERS)
 
 
-async def unassigned_number(d: ProvisionDeps) -> str | None:
-    """A number on the Retell account that no agent answers and no company has claimed."""
+def _answering_agents(item: dict[str, Any]) -> set[str]:
+    ids = {str(a.get("agent_id")) for a in item.get("inbound_agents") or [] if a.get("agent_id")}
+    if item.get("inbound_agent_id"):
+        ids.add(str(item["inbound_agent_id"]))
+    return ids
+
+
+async def claimable_number(d: ProvisionDeps, tid: uuid.UUID, *, include_unassigned: bool) -> str | None:
+    """A Retell account number this company may take: one already answered by this company's own agents
+    (a purchase whose reply timed out still went through), or, if allowed, one no agent answers yet
+    (bought by hand in Retell's dashboard). Never a number another company has."""
+    async with tenant_session(tid, d.voice.engine) as db:
+        rows = [await telephony.voice_agent(db), await telephony.fallback_agent(db)]
+    ours = {r.retell_agent_id for r in rows if r and r.retell_agent_id}
+    spare: str | None = None
     for item in await d.voice.retell.list_phone_numbers():
         e164 = item.get("phone_number")
-        if not e164 or item.get("inbound_agents") or item.get("inbound_agent_id"):
+        if not e164:
             continue
-        if await resolve_number(str(e164), d.voice.engine) is None:
+        agents = _answering_agents(item)
+        if agents and not agents <= ours:
+            continue
+        route = await resolve_number(str(e164), d.voice.engine)
+        if route is not None and route.tenant_id != tid:
+            continue
+        if agents:  # ours: take it straight away
             return str(e164)
-    return None
+        if include_unassigned and spare is None:
+            spare = str(e164)
+    return spare
+
+
+async def _take(d: ProvisionDeps, tid: uuid.UUID, e164: str) -> Outcome:
+    res = await provision_tenant(d.voice, tid, adopt_number=e164, buy_number=False)
+    return Outcome("done", result={"e164": res.numbers[0] if res.numbers else e164, "adopted": True})
 
 
 async def step_phone_number(d: ProvisionDeps, tid: uuid.UUID) -> Outcome:
@@ -114,16 +140,23 @@ async def step_phone_number(d: ProvisionDeps, tid: uuid.UUID) -> Outcome:
         return Outcome("waiting", "We set up your number once your plan is chosen.")
     if not can_buy_numbers(d.settings):
         return Outcome("waiting", "Number purchase is turned off on this server (RETELL_BUY_NUMBERS).")
-    if d.settings.RETELL_ADOPT_UNASSIGNED_NUMBERS:
-        spare = await unassigned_number(d)
-        if spare:
-            res = await provision_tenant(d.voice, tid, adopt_number=spare, buy_number=False)
-            return Outcome("done", result={"e164": res.numbers[0] if res.numbers else None, "adopted": True})
+    adopt = bool(d.settings.RETELL_ADOPT_UNASSIGNED_NUMBERS)
+    found = await claimable_number(d, tid, include_unassigned=adopt)
+    if found:
+        return await _take(d, tid, found)
     cap = int(d.settings.RETELL_MAX_NUMBERS or 0)
     if cap and await d.voice.retell.count_phone_numbers() >= cap:
         return Outcome("waiting", "This server has reached its phone number limit (RETELL_MAX_NUMBERS).")
     codes = [int(c) for c in (tenant.onboarding or {}).get("area_codes") or []]
-    res = await provision_tenant(d.voice, tid, area_codes=codes, buy_number=True)
+    try:
+        res = await provision_tenant(d.voice, tid, area_codes=codes, buy_number=True)
+    except Exception:
+        # A timeout doesn't mean the purchase failed: look for the number before reporting an error.
+        found = await claimable_number(d, tid, include_unassigned=False)
+        if found:
+            log.info("onboarding.number_found_after_error", tenant_id=str(tid))
+            return await _take(d, tid, found)
+        raise
     return Outcome("done", result={"e164": res.numbers[0] if res.numbers else None})
 
 
